@@ -1,0 +1,97 @@
+{
+  "per_class": {
+    "Low": {
+      "precision": 0.8793103448275862,
+      "recall": 0.9107142857142857,
+      "f1_score": 0.8947368421052632,
+      "support": 56
+    },
+    "Medium": {
+      "precision": 0.8924731182795699,
+      "recall": 0.8217821782178217,
+      "f1_score": 0.8556701030927835,
+      "support": 101
+    },
+    "High": {
+      "precision": 0.847457627118644,
+      "recall": 0.8928571428571429,
+      "f1_score": 0.8695652173913043,
+      "support": 112
+    },
+    "Critical": {
+      "precision": 0.7741935483870968,
+      "recall": 0.7741935483870968,
+      "f1_score": 0.7741935483870968,
+      "support": 31
+    }
+  },
+  "confusion_matrix": [
+    [
+      51,
+      5,
+      0,
+      0
+    ],
+    [
+      7,
+      83,
+      11,
+      0
+    ],
+    [
+      0,
+      5,
+      100,
+      7
+    ],
+    [
+      0,
+      0,
+      7,
+      24
+    ]
+  ],
+  "shap_top_features": [
+    {
+      "feature": "rr_progress_percent",
+      "mean_abs_shap": 1.0712376832962036
+    },
+    {
+      "feature": "dispute_duration_days",
+      "mean_abs_shap": 0.6526044607162476
+    },
+    {
+      "feature": "compensation_disbursed_pct",
+      "mean_abs_shap": 0.6082922220230103
+    },
+    {
+      "feature": "compensation_gap_pct",
+      "mean_abs_shap": 0.512140691280365
+    },
+    {
+      "feature": "pending_approvals_count",
+      "mean_abs_shap": 0.491628497838974
+    },
+    {
+      "feature": "total_stage_duration",
+      "mean_abs_shap": 0.4221709966659546
+    },
+    {
+      "feature": "duration_declaration_to_award",
+      "mean_abs_shap": 0.1038525402545929
+    },
+    {
+      "feature": "duration_award_to_compensation",
+      "mean_abs_shap": 0.09675727039575577
+    },
+    {
+      "feature": "compensation_disbursed_inr",
+      "mean_abs_shap": 0.0777803435921669
+    },
+    {
+      "feature": "duration_scrutiny_to_notification",
+      "mean_abs_shap": 0.07107634842395782
+    }
+  ],
+  "shap_sample_size": 200
+}
