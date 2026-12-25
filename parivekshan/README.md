@@ -8,31 +8,47 @@ Predictive Land Acquisition Delay Monitoring platform. AI-powered decision suppo
 
 ```
 parivekshan/
-├── backend/          # Node.js + Express API (pg + dotenv)
+├── backend/          # Node.js + Express API (pg, JWT auth, dotenv)
 │   └── src/
-│       ├── server.js # entry point
-│       ├── app.js    # express app / middlewares
+│       ├── server.js # entry point (fails fast without JWT_SECRET)
+│       ├── app.js    # express app, CORS, routers
 │       ├── db.js     # pg connection pool
-│       └── routes/
-│           ├── api.js  # /api endpoints
-│           └── ml.js   # /api/ml endpoints (proxy to Python ML server)
+│       ├── middleware/
+│       │   ├── auth.js     # JWT verify, RBAC, district scoping
+│       │   └── validate.js # request validation
+│       ├── routes/
+│       │   ├── auth.js # /api/auth/login
+│       │   ├── api.js  # /api endpoints
+│       │   └── ml.js   # /api/ml endpoints (proxy to Python ML server)
+│       └── scripts/seed-auth.js # demo account seeder
 ├── frontend/         # React + Vite + Tailwind CSS + Recharts
 │   └── src/
-│       ├── pages/    # DistrictLanding, NationalLanding
-│       └── components/
+│       ├── lib/      # apiFetch (Bearer JWT), roleContext, permissions, scoping
+│       ├── components/
+│       └── pages/    # Portal, Login, Overview, Projects, ProjectDetail,
+│                     # Analytics, MLProjects, Alerts, Users, AccessDenied, NotFound
 ├── database/
-│   ├── schema.sql    # database schema
-│   ├── ml_schema.sql # ML-related tables
-│   └── seed.sql      # demo seed data
-└── ml/               # ML pipeline (Python)
-    └── src/
-        ├── train.py              # XGBoost training script
-        ├── predict.py            # Prediction module
-        ├── explain.py            # SHAP explanations
-        ├── model_server.py       # FastAPI prediction server
-        ├── retrain_pipeline.py   # Automated retraining
-        ├── scheduler.py          # Periodic retrain scheduler
-        └── generate_dataset.py   # Synthetic data generator
+│   ├── schema.sql                 # core tables (blocks, projects, risk_drivers,
+│   │                              # risk_history, alerts, users)
+│   ├── ml_schema.sql              # ML-related tables
+│   ├── seed.sql                   # demo seed data
+│   └── migrations/002_auth.sql    # adds password_hash / district to users
+├── scripts/bootstrap.mjs          # canonical bootstrap runner
+├── docs/MODEL_CARD.md             # model card backed by executed-script metrics
+└── ml/                            # Python ML pipeline
+    ├── src/
+    │   ├── generate_dataset.py    # synthetic data generator (dev-only)
+    │   ├── train.py               # XGBoost training script
+    │   ├── predict.py             # prediction module
+    │   ├── explain.py             # SHAP explanations
+    │   ├── model_server.py        # FastAPI prediction server (port 8001)
+    │   ├── retrain_pipeline.py    # gated candidate-dir retraining
+    │   ├── scheduler.py           # opt-in periodic retrain scheduler
+    │   ├── audit_labels.py        # deterministic label provenance audit
+    │   ├── baselines.py           # majority / logistic / generating-rule baselines
+    │   └── card_metrics.py        # per-class / confusion / SHAP report
+    ├── tests/test_pipeline.py     # pytest suite
+    └── models/                    # committed reproducible artifacts
 ```
 
 ## Prerequisites
@@ -44,43 +60,52 @@ parivekshan/
 
 ## Database Setup
 
-Create the database, role, and schema once:
+Create the database and role once as a PostgreSQL superuser:
 
 ```bash
-# 1. Create database (as postgres superuser)
 psql -U postgres -h localhost -c "CREATE DATABASE parivekshan;"
 psql -U postgres -h localhost -c "CREATE ROLE parivekshan LOGIN PASSWORD 'parivekshan';"
 psql -U postgres -h localhost -c "GRANT ALL PRIVILEGES ON DATABASE parivekshan TO parivekshan;"
-
-# 2. Grant schema permissions (PostgreSQL 15+)
 psql -U postgres -h localhost -d parivekshan -c "GRANT CREATE ON SCHEMA public TO parivekshan;"
+```
 
-# 3. Canonical bootstrap (single command: schema + ML schema + seed + auth migration + demo accounts)
+Copy `backend/.env.example` to `backend/.env` and set `JWT_SECRET` plus the three demo account passwords (`ADMIN_PASSWORD`, `DISTRICT_MAGISTRATE_PASSWORD`, `VIEWER_PASSWORD`). `JWT_SECRET` is required for the backend to start.
+
+Then run the **single canonical bootstrap command** from `parivekshan/`:
+
+```bash
 npm run bootstrap
 ```
 
-`npm run bootstrap` is the **canonical** data bootstrap. It applies `database/schema.sql`, `database/ml_schema.sql`, `database/seed.sql`, `database/migrations/002_auth.sql` and runs `npm run seed:auth` (demo passwords come from `backend/.env`). The synthetic CSV generator/training path below is **dev-only** for reproducing ML artifacts and is not the application's data bootstrap.
+This applies `database/schema.sql`, `database/ml_schema.sql`, `database/seed.sql`, `database/migrations/002_auth.sql`, and runs `npm run seed:auth` (bcrypt-hashed demo accounts seeded from `backend/.env`).
+
+The synthetic CSV generator and training path below are **dev-only** for reproducing committed ML artifacts, not the application's data bootstrap.
 
 ## Backend
 
 ```bash
 cd backend
 npm install
-npm run dev        # starts on http://localhost:5000/api
+npm run dev        # starts on http://localhost:5000
 ```
 
-Configure connection in `backend/.env`:
+Configuration (`backend/.env`, see `backend/.env.example`):
 
-```
-PGHOST=localhost
-PGPORT=5432
-PGDATABASE=parivekshan
-PGUSER=parivekshan
-PGPASSWORD=parivekshan
-PORT=5000
-CLIENT_ORIGIN=http://localhost:5173
-ML_SERVER_URL=http://localhost:8001
-```
+| Variable | Default | Description |
+|---|---|---|
+| `PGHOST` | localhost | PostgreSQL host |
+| `PGPORT` | 5432 | PostgreSQL port |
+| `PGDATABASE` | parivekshan | PostgreSQL database |
+| `PGUSER` | parivekshan | PostgreSQL user |
+| `PGPASSWORD` | parivekshan | PostgreSQL password |
+| `PORT` | 5000 | Backend API port |
+| `CORS_ORIGINS` | *(empty = deny all)* | Comma-separated allowed origins |
+| `JWT_SECRET` | *(required)* | Secret used to sign JWTs |
+| `JWT_EXPIRES_IN` | 8h | JWT lifetime |
+| `ML_SERVER_URL` | http://localhost:8001 | ML model server URL |
+| `ENABLE_RETRAIN` | false | Enables admin-only retrain proxy |
+| `DISTRICT_OFFICER_DISTRICT` | West Bengal | District scope for `district_magistrate` users |
+| `ADMIN_PASSWORD`, `DISTRICT_MAGISTRATE_PASSWORD`, `VIEWER_PASSWORD` | *(empty)* | Demo account passwords for `npm run seed:auth` |
 
 ## Frontend
 
@@ -90,148 +115,106 @@ npm install
 npm run dev        # starts on http://localhost:5173
 ```
 
+Optional `frontend/.env` (see `frontend/.env.example`): `VITE_API_URL` (default `http://localhost:5000`) and `VITE_DISTRICT_OFFICER_DISTRICT` (default `West Bengal`). The frontend stores the JWT in `localStorage`, sends `Authorization: Bearer <token>` on every `/api/...` call, and clears the session on 401/403.
+
 Routes:
-- `/`            – landing page hub
-- `/district`    – North 24 Parganas District Command Portal
-- `/national`    – National Infrastructure Platform
+- `/` — public landing portal
+- `/login` — email/password credential login (verified against `/api/auth/login`)
+- `/dashboard`, `/projects`, `/projects/:id`, `/analytics`, `/ml-projects`, `/alerts`, `/users` — JWT-protected, RBAC-guarded pages
+- `/access-denied`, `*` — access denied and not found
 
-## ML Pipeline Setup
+## Auth and Roles
 
-### Install Python Dependencies
+- Demo roles: `admin`, `district_magistrate`, `viewer`.
+- `POST /api/auth/login` returns `{ token, user }`; rate-limited to 10 attempts per 15 minutes.
+- All `/api` routes except `/api/health` and `/api/auth/login` require a valid `Bearer` JWT.
+- `district_magistrate` reads are scoped to `DISTRICT_OFFICER_DISTRICT` via `districtScopeSql`.
+- Write operations (`POST /api/projects`, `PATCH /api/alerts/:id`) are restricted to `admin` and `district_magistrate`; `/api/users`, `/api/ml/batch-predict`, and `/api/ml/retrain` require `admin`.
+
+## API Endpoints
+
+### Auth (`/api/auth`)
+
+| Method | Endpoint | Description |
+|---|---|---|
+| POST | `/api/auth/login` | Validate credentials, return JWT |
+
+### Core API (`/api`, requires Bearer JWT unless noted)
+
+| Method | Endpoint | Access | Description |
+|---|---|---|---|
+| GET | `/api/health` | public | DB connectivity check |
+| GET | `/api/stats` | all roles | Dashboard KPIs (district-scoped for `district_magistrate`) |
+| GET | `/api/projects` | all roles | List projects (`status`, `block` filters) |
+| GET | `/api/projects/:id` | all roles | Project + drivers + history + alerts |
+| POST | `/api/projects` | writers | Create project (validated) |
+| GET | `/api/blocks` | all roles | List blocks |
+| GET | `/api/alerts` | all roles | List alerts (`?unread=true`) |
+| PATCH | `/api/alerts/:id` | writers | Mark alert read/unread |
+| GET | `/api/users` | admin | List users |
+
+### ML API (`/api/ml`, requires Bearer JWT unless noted)
+
+| Method | Endpoint | Access | Description |
+|---|---|---|---|
+| GET | `/api/ml/health` | public | ML server health check |
+| GET | `/api/ml/info` | all roles | Model metadata and metrics |
+| GET | `/api/ml/features` | all roles | Model feature list |
+| POST | `/api/ml/predict` | all roles | Predict risk for a project (validated) |
+| POST | `/api/ml/simulate` | all roles | Counterfactual simulation |
+| POST | `/api/ml/batch-predict` | admin | Batch predict all projects |
+| GET | `/api/ml/registry` | all roles | List model versions |
+| POST | `/api/ml/retrain` | admin | Trigger gated retrain (also requires `ENABLE_RETRAIN=true`) |
+
+### ML Model Server (Direct, port 8001)
+
+| Method | Endpoint | Description |
+|---|---|---|
+| GET | `/health` | Health check |
+| POST | `/predict` | Predict risk category |
+| POST | `/simulate` | Counterfactual simulation |
+| GET | `/model/info` | Model metadata |
+| GET | `/model/features` | Feature list |
+| POST | `/batch-predict` | Batch predictions |
+
+## ML Pipeline (dev-only artifact reproduction)
 
 ```bash
 cd ml
 pip install -r requirements.txt
+
+cd src
+python generate_dataset.py          # 1500 synthetic rows
+python train.py                     # trains xgb_risk_synthetic_v2.joblib
+python model_server.py              # uvicorn model_server:app --port 8001
+python audit_labels.py              # writes models/label_audit.json
+python baselines.py                 # writes models/baseline_metrics.json
+python card_metrics.py              # writes models/card_metrics.json
+python retrain_pipeline.py          # gated candidate-dir retrain
+python scheduler.py                 # disabled by default (opt-in only)
 ```
 
-### Generate Synthetic Dataset (dev-only, ML artifact reproduction)
+Retraining is **gated**: `retrain_pipeline.py` trains into `models/candidate/`, evaluates the candidate and active model on the same fixed holdout, and promotes only when `RETRAIN_MIN_ACCURACY` (default `0.0`), `RETRAIN_MIN_IMPROVEMENT` (default `0.01`), and `RETRAIN_MAX_REGRESSION` (default `0.01`) are satisfied. Every attempt is appended to `models/retrain_log.jsonl`; the replaced active artifacts are archived under `models/archive/`. `scheduler.py` does nothing unless invoked with `--enabled` and both `ENABLE_SCHEDULER=true` and `ENABLE_RETRAIN=true`.
+
+## Model Summary
+
+Active artifact: `models/xgb_risk_synthetic_v2.joblib` (XGBoost multi-class classifier, 29 engineered features, target classes `Low`, `Medium`, `High`, `Critical`).
+
+Trained on 1500 synthetic rows (1200 train / 300 stratified holdout, `random_state=42`): holdout accuracy `0.86`, weighted F1 `0.8597`, 5-fold stratified CV accuracy `0.8787 ± 0.0128`. Labels are a deterministic function of the generating formula; logistic regression outperforms XGBoost on this synthetic data (holdout accuracy `0.8800`, CV `0.8840`).
+
+Full per-class metrics, confusion matrix, SHAP top features, baselines, and limitations are in [docs/MODEL_CARD.md](docs/MODEL_CARD.md). **The model is not validated on real-world delay data**; the 66 West Bengal projects use heuristic feature mapping and their scores are illustrative only.
+
+## Tests and Lint
 
 ```bash
-cd ml/src
-python generate_dataset.py
+# Backend
+cd backend && npm run lint && npm test
+
+# Frontend
+cd frontend && npm run lint && npm test && npm run build
+
+# ML
+cd ml && ruff check . && python -m pytest -q && python scripts/verify_artifacts.py
 ```
 
-### Train the Model
-
-```bash
-cd ml/src
-python train.py                        # Uses synthetic data
-python train.py /path/to/dataset.csv   # Uses custom CSV
-```
-
-### Start the ML Model Server
-
-```bash
-cd ml/src
-python model_server.py
-# Or: uvicorn model_server:app --host 0.0.0.0 --port 8001 --reload
-```
-
-### Run Retraining Pipeline
-
-```bash
-cd ml/src
-python retrain_pipeline.py
-```
-
-### Start Scheduled Retraining
-
-```bash
-cd ml/src
-python scheduler.py --interval 1.0  # Retrain every hour
-```
-
-## API Endpoints
-
-### Core API (`/api`)
-
-| Method | Endpoint              | Description                         |
-|--------|-----------------------|-------------------------------------|
-| GET    | `/api/health`         | DB connectivity check               |
-| GET    | `/api/stats`          | Dashboard KPIs                      |
-| GET    | `/api/projects`       | List projects (filters: `status`, `block`) |
-| GET    | `/api/projects/:id`   | Project + drivers + history + alerts |
-| POST   | `/api/projects`       | Create project                      |
-| GET    | `/api/blocks`         | List blocks                         |
-| GET    | `/api/alerts`         | List alerts (`?unread=true`)        |
-| PATCH  | `/api/alerts/:id`     | Mark alert read/unread              |
-
-### ML API (`/api/ml`)
-
-| Method | Endpoint              | Description                         |
-|--------|-----------------------|-------------------------------------|
-| GET    | `/api/ml/health`      | ML server health check              |
-| GET    | `/api/ml/info`        | Model metadata and metrics          |
-| GET    | `/api/ml/features`    | Model feature list                  |
-| POST   | `/api/ml/predict`     | Predict risk for a project          |
-| POST   | `/api/ml/simulate`    | Counterfactual simulation           |
-| POST   | `/api/ml/batch-predict` | Batch predict for all projects    |
-| POST   | `/api/ml/retrain`     | Trigger model retraining            |
-| GET    | `/api/ml/registry`    | List model versions                 |
-
-### ML Model Server (Direct, port 8001)
-
-| Method | Endpoint              | Description                         |
-|--------|-----------------------|-------------------------------------|
-| GET    | `/health`             | Health check                        |
-| POST   | `/predict`            | Predict risk category               |
-| POST   | `/simulate`           | Counterfactual simulation           |
-| GET    | `/model/info`         | Model metadata                      |
-| GET    | `/model/features`     | Feature list                        |
-| POST   | `/batch-predict`      | Batch predictions                   |
-
-## ML Model Details
-
-### Multi-Class XGBoost Model
-
-- **Algorithm**: XGBoost multi-class classifier
-- **Target**: Risk category (Low, Medium, High, Critical)
-- **Features**: 29 engineered features
-  - 7 stage duration features
-  - 7 operational features
-  - 5 compensation/family features
-  - 3 derived features
-  - 3 boolean flags
-  - 4 label-encoded categoricals
-
-### Artifacts
-
-All model artifacts are saved in `models/`:
-
-- `xgb_risk_synthetic_v2.joblib` – Active XGBoost model
-- `shap_explainer.joblib` – SHAP TreeExplainer
-- `label_encoders.joblib` – Fitted LabelEncoders
-- `feature_meta.json` – Feature column list and metadata
-- `model_metrics.json` – Training metrics
-
-### Retraining Pipeline
-
-The retrain pipeline:
-1. Loads data from PostgreSQL (or falls back to synthetic data)
-2. Trains a candidate XGBoost model
-3. Compares against current model metrics
-4. Promotes if accuracy/F1/AUC improved AND no metric regressed by >2%
-
-## End-to-End Workflow
-
-1. **Generate data**: `python generate_dataset.py`
-2. **Train model**: `python train.py`
-3. **Start ML server**: `python model_server.py`
-4. **Start backend**: `npm run dev`
-5. **Start frontend**: `cd frontend && npm run dev`
-6. **Batch predict**: `POST /api/ml/batch-predict`
-7. **Get prediction**: `POST /api/ml/predict`
-8. **Simulate changes**: `POST /api/ml/simulate`
-
-## Environment Variables
-
-| Variable          | Default               | Description                    |
-|-------------------|-----------------------|--------------------------------|
-| `PGHOST`          | localhost             | PostgreSQL host                |
-| `PGPORT`          | 5432                  | PostgreSQL port                |
-| `PGDATABASE`      | parivekshan           | PostgreSQL database            |
-| `PGUSER`          | parivekshan           | PostgreSQL user                |
-| `PGPASSWORD`      | parivekshan           | PostgreSQL password            |
-| `PORT`            | 5000                  | Backend API port               |
-| `CLIENT_ORIGIN`   | http://localhost:5173  | Frontend origin for CORS       |
-| `ML_SERVER_URL`   | http://localhost:8001  | ML model server URL            |
+CI runs all three jobs on push and pull requests to `main` (`.github/workflows/ci.yml`).
