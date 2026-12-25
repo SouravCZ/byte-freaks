@@ -6,4 +6,9 @@ export default defineConfig({
   optimizeDeps: {
     include: ['maplibre-gl'],
   },
+  test: {
+    environment: 'jsdom',
+    globals: true,
+    include: ['src/**/*.test.{js,jsx}'],
+  },
 })

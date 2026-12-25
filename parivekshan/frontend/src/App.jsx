@@ -16,7 +16,7 @@ import Users from './pages/Users'
 import { useRole } from './lib/roleContext'
 import { can } from './lib/permissions'
 
-function Protected({ children }) {
+export function Protected({ children }) {
   const { token } = useRole()
   if (!token) return <Navigate to="/login" replace />
   return children

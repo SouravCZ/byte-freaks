@@ -35,7 +35,7 @@ function abbrState(name) {
 
 export default function Overview() {
   const { email, role } = useRole()
-  const [stats, setStats] = useState(null)
+  const [_stats, setStats] = useState(null)
   const [projects, setProjects] = useState([])
   const [blocks, setBlocks] = useState([])
   const [loading, setLoading] = useState(true)

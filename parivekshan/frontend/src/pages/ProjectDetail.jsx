@@ -1,6 +1,5 @@
 import { apiFetch } from '../lib/api'
 import React, { useEffect, useState } from 'react'
-import { Helmet } from 'react-helmet-async'
 import { Link, useParams, useNavigate } from 'react-router-dom'
 import { ResponsiveContainer, BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip, Cell } from 'recharts'
 import AppShell from '../components/layout/AppShell'

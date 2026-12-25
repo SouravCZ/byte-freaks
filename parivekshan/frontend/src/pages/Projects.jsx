@@ -4,7 +4,6 @@ import { Link } from 'react-router-dom'
 import { useRole } from '../lib/roleContext'
 import { scopeProjects } from '../lib/scoping'
 import AppShell from '../components/layout/AppShell'
-import RiskTag from '../components/ui/RiskTag'
 import EmptyState from '../components/EmptyState'
 
 

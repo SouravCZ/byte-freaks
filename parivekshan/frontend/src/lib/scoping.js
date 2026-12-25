@@ -8,11 +8,11 @@ export function isDistrictOfficer(role) {
   return role === 'District Magistrate'
 }
 
-export function scopeProjects(projects, role) {
+export function scopeProjects(projects, _role) {
   return Array.isArray(projects) ? projects : []
 }
 
-export function scopeStats({ stats, projects, role }) {
+export function scopeStats({ stats, projects, role: _role }) {
   const base = stats || {}
   return {
     ...base,

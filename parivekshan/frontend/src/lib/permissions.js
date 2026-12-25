@@ -36,7 +36,7 @@ export function canManageAlert(role, district) {
   return (district || '') === (DISTRICT_OFFICER_DISTRICT || 'West Bengal')
 }
 
-export function scopeAlertsByRole(alerts, role, districtByCode) {
+export function scopeAlertsByRole(alerts, role, __districtByCode) {
   if (!Array.isArray(alerts)) return []
   if (!can(role, 'view_alerts')) return []
   return alerts

@@ -21,7 +21,7 @@ function abbrState(name) {
 
 export default function Analytics() {
   const { role } = useRole()
-  const [stats, setStats] = useState(null)
+  const [_stats, setStats] = useState(null)
   const [blocks, setBlocks] = useState([])
   const [projects, setProjects] = useState([])
   const [loading, setLoading] = useState(true)
@@ -336,7 +336,7 @@ export default function Analytics() {
                   </thead>
                   <tbody className="text-[13px] divide-y divide-border-crisp">
                     {heatGrid.slice(0, 10).map((d, i) => {
-                      const band = riskBand(d.risk)
+                      const _band = riskBand(d.risk)
                       return (
                         <tr key={d.name} className={`transition-colors hover:bg-surface-container-low ${i === 0 ? 'bg-risk-critical-bg/50' : 'bg-white'}`}>
                           <td className="py-2 px-space-sm text-center font-mono text-[12px] text-text-muted font-bold tabular-nums">{String(i + 1).padStart(2, '0')}</td>
