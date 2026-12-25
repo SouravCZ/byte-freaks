@@ -53,11 +53,11 @@ psql -U postgres -h localhost -c "GRANT ALL PRIVILEGES ON DATABASE parivekshan T
 # 2. Grant schema permissions (PostgreSQL 15+)
 psql -U postgres -h localhost -d parivekshan -c "GRANT CREATE ON SCHEMA public TO parivekshan;"
 
-# 3. Apply schema + seed
-psql -U parivekshan -h localhost -d parivekshan -f database/schema.sql
-psql -U parivekshan -h localhost -d parivekshan -f database/ml_schema.sql
-psql -U parivekshan -h localhost -d parivekshan -f database/seed.sql
+# 3. Canonical bootstrap (single command: schema + ML schema + seed + auth migration + demo accounts)
+npm run bootstrap
 ```
+
+`npm run bootstrap` is the **canonical** data bootstrap. It applies `database/schema.sql`, `database/ml_schema.sql`, `database/seed.sql`, `database/migrations/002_auth.sql` and runs `npm run seed:auth` (demo passwords come from `backend/.env`). The synthetic CSV generator/training path below is **dev-only** for reproducing ML artifacts and is not the application's data bootstrap.
 
 ## Backend
 
@@ -102,7 +102,7 @@ cd ml
 pip install -r requirements.txt
 ```
 
-### Generate Synthetic Dataset
+### Generate Synthetic Dataset (dev-only, ML artifact reproduction)
 
 ```bash
 cd ml/src
@@ -196,8 +196,7 @@ python scheduler.py --interval 1.0  # Retrain every hour
 
 All model artifacts are saved in `models/`:
 
-- `xgb_risk_current.joblib` – Active XGBoost model
-- `xgb_risk_real_v1.joblib` – Versioned copy
+- `xgb_risk_synthetic_v2.joblib` – Active XGBoost model
 - `shap_explainer.joblib` – SHAP TreeExplainer
 - `label_encoders.joblib` – Fitted LabelEncoders
 - `feature_meta.json` – Feature column list and metadata

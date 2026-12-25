@@ -1,0 +1,9 @@
+{
+  "name": "parivekshan",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Parivekshan AI monorepo",
+  "scripts": {
+    "bootstrap": "node scripts/bootstrap.mjs"
+  }
+}
