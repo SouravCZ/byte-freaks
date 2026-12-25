@@ -1,0 +1,47 @@
+{
+  "dataset": "ml\\data\\output\\projects.csv",
+  "n_rows": 1500,
+  "n_train": 1200,
+  "n_test": 300,
+  "n_features": 29,
+  "split": "train_test_split(test_size=0.2, stratify=y, random_state=42)",
+  "label_generation": {
+    "generator": "generate_dataset.py",
+    "deterministic": true,
+    "noise_added_at_label_assignment": false,
+    "evidence": [
+      "risk_score = (",
+      "risk_score = min(1.0, max(0.0, risk_score))",
+      "if risk_score < 0.25:",
+      "risk_category = 'Low'",
+      "elif risk_score < 0.50:",
+      "risk_category = 'Medium'",
+      "elif risk_score < 0.75:",
+      "risk_category = 'High'",
+      "risk_category = 'Critical'"
+    ],
+    "summary": "risk_category is assigned by thresholding a deterministic risk_score computed from risk_factor (a hidden generator variable) plus total_stage_duration, dispute_duration_days, compensation_disbursed_pct, rr_progress_percent and pending_approvals_count. All of these except risk_factor are present in the CSV. risk_factor also drives the stage durations, dispute_duration, pending_approvals, compensation_disbursed_pct and rr_progress_percent, so the label is recoverable from the feature columns with little or no noise."
+  },
+  "models": [
+    {
+      "model": "decision_tree_depth4",
+      "accuracy": 0.7766666666666666,
+      "f1_weighted": 0.7720713982225574
+    },
+    {
+      "model": "logistic_regression",
+      "accuracy": 0.88,
+      "f1_weighted": 0.8795778841041999
+    },
+    {
+      "model": "xgb_active",
+      "accuracy": 0.86,
+      "f1_weighted": 0.8597308263936398
+    },
+    {
+      "model": "generating_rule_proxy",
+      "accuracy": 0.8333333333333334,
+      "f1_weighted": 0.8332188618507711
+    }
+  ]
+}
