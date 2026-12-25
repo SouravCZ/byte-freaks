@@ -6,7 +6,7 @@ ROOT = Path(__file__).resolve().parents[1]
 MODELS = ROOT / 'models'
 
 def main():
-    model_path = MODELS / 'xgb_risk_current.joblib'
+    model_path = MODELS / 'xgb_risk_synthetic_v2.joblib'
     meta_path = MODELS / 'feature_meta.json'
     metrics_path = MODELS / 'model_metrics.json'
     enc_path = MODELS / 'label_encoders.joblib'
@@ -32,7 +32,7 @@ def main():
         problems.append(f'metrics.n_features={metrics.get("n_features")} != feature_meta={len(feature_cols)}')
     if set(enc.keys()) != set(meta.get('encoder_classes', {}).keys()):
         problems.append(f'encoder keys {sorted(enc.keys())} != meta.encoder_classes {sorted(meta.get("encoder_classes", {}).keys())}')
-    if metrics.get('model_version') not in (None, 'real_v1'):
+    if metrics.get('model_version') not in (None, 'synthetic_v2'):
         # allow during migration but flag
         problems.append(f'unexpected model_version={metrics.get("model_version")}')
     if not target_classes:

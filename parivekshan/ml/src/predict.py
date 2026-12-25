@@ -24,7 +24,7 @@ class RiskPredictor:
 
     def load(self):
         """Load model artifacts from disk."""
-        model_path = os.path.join(MODELS_DIR, 'xgb_risk_current.joblib')
+        model_path = os.path.join(MODELS_DIR, 'xgb_risk_synthetic_v2.joblib')
         meta_path = os.path.join(MODELS_DIR, 'feature_meta.json')
         encoders_path = os.path.join(MODELS_DIR, 'label_encoders.joblib')
 

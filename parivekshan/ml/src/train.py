@@ -1,4 +1,4 @@
-"""
+﻿"""
 Multi-class XGBoost training script for Freebuff delay-risk model.
 Predicts risk categories: Low, Medium, High, Critical.
 
@@ -211,7 +211,7 @@ def train(csv_path=None):
     print("Running 5-fold stratified cross-validation...")
     skf = StratifiedKFold(n_splits=5, shuffle=True, random_state=42)
     cv_scores = cross_val_score(model, X, y, cv=skf, scoring='accuracy')
-    print(f"CV Accuracy: {cv_scores.mean():.4f} ± {cv_scores.std():.4f}")
+    print(f"CV Accuracy: {cv_scores.mean():.4f} Â± {cv_scores.std():.4f}")
 
     # Baseline (majority class)
     from collections import Counter
@@ -239,8 +239,8 @@ def train(csv_path=None):
         explainer = None
 
     # Save model artifacts
-    model_path = os.path.join(MODELS_DIR, 'xgb_risk_current.joblib')
-    model_versioned_path = os.path.join(MODELS_DIR, 'xgb_risk_real_v2.joblib')
+    model_path = os.path.join(MODELS_DIR, 'xgb_risk_synthetic_v2.joblib')
+    model_versioned_path = os.path.join(MODELS_DIR, 'xgb_risk_synthetic_v2.joblib')
     encoders_path = os.path.join(MODELS_DIR, 'label_encoders.joblib')
     meta_path = os.path.join(MODELS_DIR, 'feature_meta.json')
     metrics_path = os.path.join(MODELS_DIR, 'model_metrics.json')
@@ -262,7 +262,7 @@ def train(csv_path=None):
 
     # Model metrics
     metrics = {
-        'model_version': 'real_v1',
+        'model_version': 'synthetic_v2',
         'accuracy': float(accuracy),
         'precision_weighted': float(precision),
         'recall_weighted': float(recall),

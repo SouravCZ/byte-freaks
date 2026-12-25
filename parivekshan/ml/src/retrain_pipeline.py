@@ -1,4 +1,4 @@
-"""
+﻿"""
 Retrain pipeline for Freebuff delay-risk model.
 Loads data from PostgreSQL, trains candidate model, promotes if it beats current.
 
@@ -289,14 +289,14 @@ def promote_model(candidate_result):
     timestamp = datetime.now().strftime('%Y%m%d_%H%M%S')
 
     # Archive old model
-    current_path = os.path.join(MODELS_DIR, 'xgb_risk_current.joblib')
+    current_path = os.path.join(MODELS_DIR, 'xgb_risk_synthetic_v2.joblib')
     if os.path.exists(current_path):
         archive_path = os.path.join(MODELS_DIR, f'xgb_risk_{timestamp}.joblib')
         shutil.copy2(current_path, archive_path)
         print(f"Archived old model to {archive_path}")
 
     # Save new model
-    model_path = os.path.join(MODELS_DIR, 'xgb_risk_current.joblib')
+    model_path = os.path.join(MODELS_DIR, 'xgb_risk_synthetic_v2.joblib')
     joblib.dump(candidate_result['model'], model_path)
 
     # Save encoders
@@ -373,14 +373,14 @@ def run_pipeline():
 
     # Compare and promote
     if should_promote(candidate_result, current_metrics):
-        print("\n✓ Candidate promotes successfully!")
+        print("\nâœ“ Candidate promotes successfully!")
         new_metrics = promote_model(candidate_result)
         return {
             'status': 'promoted',
             'metrics': new_metrics,
         }
     else:
-        print("\n✗ Candidate does not meet promotion criteria.")
+        print("\nâœ— Candidate does not meet promotion criteria.")
         return {
             'status': 'rejected',
             'candidate': {
