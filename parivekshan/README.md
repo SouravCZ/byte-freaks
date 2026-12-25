@@ -1,5 +1,7 @@
 # Parivekshan AI
 
+[![CI](https://github.com/SouravCZ/byte-freaks/actions/workflows/ci.yml/badge.svg)](https://github.com/SouravCZ/byte-freaks/actions/workflows/ci.yml)
+
 Predictive Land Acquisition Delay Monitoring platform. AI-powered decision support for District Collectorates and national infrastructure authorities.
 
 ## Architecture
