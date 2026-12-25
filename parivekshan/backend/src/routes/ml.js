@@ -1,12 +1,22 @@
 import { Router } from 'express'
+import { execFile } from 'node:child_process'
+import { promisify } from 'node:util'
+import { fileURLToPath } from 'node:url'
 import { query } from '../db.js'
+import { requireAuth, requireRole, districtScopeSql } from '../middleware/auth.js'
+import { validateProjectFeatures } from '../middleware/validate.js'
 
+const execFileAsync = promisify(execFile)
 const router = Router()
 
-// ML model server URL (Python FastAPI)
+const ANY_AUTHENTICATED = requireRole('admin', 'district_magistrate', 'viewer')
 const ML_SERVER_URL = process.env.ML_SERVER_URL || 'http://localhost:8001'
+const ENABLE_RETRAIN = process.env.ENABLE_RETRAIN === 'true'
+const RETRAIN_SCRIPT = fileURLToPath(new URL('../../ml/src/retrain_pipeline.py', import.meta.url))
+const RETRAIN_CWD = fileURLToPath(new URL('../../ml/src', import.meta.url))
 
-// Helper to call ML server
+let retrainInFlight = false
+
 async function callMLServer(path, method = 'GET', body = null) {
   const url = `${ML_SERVER_URL}${path}`
   const options = {
@@ -24,64 +34,50 @@ async function callMLServer(path, method = 'GET', body = null) {
   return response.json()
 }
 
-// GET /api/ml/health - ML server health check
 router.get('/health', async (_req, res) => {
   try {
     const result = await callMLServer('/health')
     res.json(result)
   } catch (err) {
-    res.status(503).json({
-      status: 'error',
-      message: 'ML server unavailable',
-      detail: err.message,
-    })
+    res.status(503).json({ status: 'error', message: 'ML server unavailable', detail: err.message })
   }
 })
 
-// GET /api/ml/info - Model metadata and metrics
-router.get('/info', async (_req, res) => {
+router.get('/info', requireAuth, ANY_AUTHENTICATED, async (_req, res) => {
   try {
-    const result = await callMLServer('/model/info')
-    res.json(result)
+    res.json(await callMLServer('/model/info'))
   } catch (err) {
     res.status(500).json({ error: err.message })
   }
 })
 
-// GET /api/ml/features - Model feature list
-router.get('/features', async (_req, res) => {
+router.get('/features', requireAuth, ANY_AUTHENTICATED, async (_req, res) => {
   try {
-    const result = await callMLServer('/model/features')
-    res.json(result)
+    res.json(await callMLServer('/model/features'))
   } catch (err) {
     res.status(500).json({ error: err.message })
   }
 })
 
-// POST /api/ml/predict - Predict risk for a project
-router.post('/predict', async (req, res) => {
+router.post('/predict', requireAuth, ANY_AUTHENTICATED, validateProjectFeatures, async (req, res) => {
   try {
-    const result = await callMLServer('/predict', 'POST', req.body)
-    res.json(result)
+    res.json(await callMLServer('/predict', 'POST', req.body))
   } catch (err) {
     res.status(500).json({ error: err.message })
   }
 })
 
-// POST /api/ml/simulate - Counterfactual simulation
-router.post('/simulate', async (req, res) => {
+router.post('/simulate', requireAuth, ANY_AUTHENTICATED, validateProjectFeatures, async (req, res) => {
   try {
-    const result = await callMLServer('/simulate', 'POST', req.body)
-    res.json(result)
+    res.json(await callMLServer('/simulate', 'POST', req.body))
   } catch (err) {
     res.status(500).json({ error: err.message })
   }
 })
 
-// POST /api/ml/batch-predict - Batch predict for all projects missing predictions
-router.post('/batch-predict', async (_req, res) => {
+router.post('/batch-predict', requireAuth, requireRole('admin'), async (req, res) => {
   try {
-    // Fetch projects from database
+    const scope = districtScopeSql(req.user, 1, 'b')
     const { rows: projects } = await query(`
       SELECT p.id, p.code, p.name, p.project_type, p.status,
              p.risk_score, p.delay_days, p.lead_time_days,
@@ -89,10 +85,10 @@ router.post('/batch-predict', async (_req, res) => {
              b.name as state, b.district
       FROM projects p
       LEFT JOIN blocks b ON b.id = p.block_id
+      WHERE TRUE${scope.clause}
       ORDER BY p.risk_score DESC
-    `)
+    `, scope.params)
 
-    // Map to ML server format
     const mlProjects = projects.map(p => ({
       project_id: p.id,
       project_type: p.project_type || 'Infrastructure',
@@ -116,76 +112,59 @@ router.post('/batch-predict', async (_req, res) => {
       rr_required: p.project_type === 'Resettlement' ? 1 : 0,
     }))
 
-    // Call ML server for batch prediction
     const result = await callMLServer('/batch-predict', 'POST', mlProjects)
 
-    // Store predictions in risk_drivers table
     for (const pred of result.predictions) {
-      if (pred.project_id) {
-        // Update project risk score
-        const newScore = Math.round(pred.risk_score * 100)
-        await query(
-          'UPDATE projects SET risk_score = $2 WHERE id = $1',
-          [pred.project_id, newScore]
-        )
-
-        // Clear old drivers
-        await query(
-          'DELETE FROM risk_drivers WHERE project_id = $1',
-          [pred.project_id]
-        )
-
-        // Insert new SHAP-style drivers
-        if (pred.top_factors) {
-          for (const factor of pred.top_factors) {
-            const impactPct = Math.min(100, Math.abs(factor.impact) * 100)
-            await query(
-              `INSERT INTO risk_drivers (project_id, factor, impact_pct, rank)
-               VALUES ($1, $2, $3, $4)`,
-              [pred.project_id, factor.feature, impactPct, pred.top_factors.indexOf(factor) + 1]
-            )
-          }
+      if (!pred.project_id) continue
+      const newScore = Math.round(pred.risk_score * 100)
+      await query('UPDATE projects SET risk_score = $2 WHERE id = $1', [pred.project_id, newScore])
+      await query('DELETE FROM risk_drivers WHERE project_id = $1', [pred.project_id])
+      if (pred.top_factors) {
+        for (let i = 0; i < pred.top_factors.length; i++) {
+          const factor = pred.top_factors[i]
+          const impactPct = Math.min(100, Math.abs(factor.impact) * 100)
+          await query(
+            `INSERT INTO risk_drivers (project_id, factor, impact_pct, rank)
+             VALUES ($1, $2, $3, $4)`,
+            [pred.project_id, factor.feature, impactPct, i + 1]
+          )
         }
       }
     }
 
-    res.json({
-      status: 'success',
-      predictions_count: result.count,
-      predictions: result.predictions,
-    })
+    res.json({ status: 'success', predictions_count: result.count, predictions: result.predictions })
   } catch (err) {
     res.status(500).json({ error: err.message })
   }
 })
 
-// POST /api/ml/retrain - Trigger model retraining
-router.post('/retrain', async (_req, res) => {
+router.post('/retrain', requireAuth, requireRole('admin'), async (_req, res) => {
+  if (!ENABLE_RETRAIN) {
+    return res.status(403).json({ error: 'Retraining is disabled (set ENABLE_RETRAIN=true)' })
+  }
+  if (retrainInFlight) {
+    return res.status(409).json({ error: 'A retrain is already running' })
+  }
+  retrainInFlight = true
   try {
-    // Call Python retrain script directly
-    const { execSync } = await import('child_process')
-    const mlDir = new URL('../../ml/src', import.meta.url).pathname
-    const output = execSync(`cd "${mlDir}" && python retrain_pipeline.py`, {
-      encoding: 'utf-8',
-      timeout: 300000, // 5 minutes
+    const { stdout } = await execFileAsync('python', [RETRAIN_SCRIPT], {
+      cwd: RETRAIN_CWD,
+      timeout: 300000,
+      shell: false,
     })
-    res.json({ status: 'success', output })
+    res.json({ status: 'success', output: stdout })
   } catch (err) {
-    res.status(500).json({ error: err.message, output: err.stdout })
+    res.status(500).json({ error: err.message, output: err.stdout || '' })
+  } finally {
+    retrainInFlight = false
   }
 })
 
-// GET /api/ml/registry - List model versions
-router.get('/registry', async (_req, res) => {
+router.get('/registry', requireAuth, ANY_AUTHENTICATED, async (_req, res) => {
   try {
-    const { rows } = await query(`
-      SELECT * FROM model_registry
-      ORDER BY created_at DESC
-      LIMIT 10
-    `)
+    const { rows } = await query('SELECT * FROM model_registry ORDER BY created_at DESC LIMIT 10')
     res.json(rows)
-  } catch (err) {
-    // Table might not exist yet
+  } catch (_err) {
     res.json([])
   }
 })
