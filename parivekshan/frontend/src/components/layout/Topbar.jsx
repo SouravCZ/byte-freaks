@@ -1,7 +1,7 @@
+import { apiFetch } from '../../lib/api'
 import React, { useEffect, useState } from 'react'
 import { useRole } from '../../lib/roleContext'
 
-const API_BASE = import.meta.env.VITE_API_URL || 'http://localhost:5000'
 
 export default function Topbar({ title, subtitle }) {
   const { email, role, clearRole } = useRole()
@@ -9,7 +9,7 @@ export default function Topbar({ title, subtitle }) {
 
   useEffect(() => {
     const ctrl = new AbortController()
-    fetch(`${API_BASE}/api/stats`, { signal: ctrl.signal })
+    apiFetch(`/api/stats`, { signal: ctrl.signal })
       .then((r) => r.json())
       .then((d) => setUnread(Number(d?.unreadAlerts) || 0))
       .catch(() => {})

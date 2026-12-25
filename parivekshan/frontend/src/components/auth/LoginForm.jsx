@@ -2,25 +2,27 @@ import React, { useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { useRole } from '../../lib/roleContext'
 
-const ROLES = [
-  { id: 'District Magistrate', label: 'District Magistrate', desc: 'State-scoped command view' },
-  { id: 'Admin', label: 'Ministry Admin', desc: 'National view — all states & districts' },
-  { id: 'Viewer', label: 'Auditor / Viewer', desc: 'Read-only analytical view' },
-]
-
 export default function LoginForm({ onSuccess }) {
   const navigate = useNavigate()
-  const { setRole } = useRole()
-  const [email, setEmail] = useState('admin@parivekshan.gov.in')
-  const [roleLabel, setRoleLabel] = useState('Admin')
+  const { login } = useRole()
+  const [email, setEmail] = useState('')
+  const [password, setPassword] = useState('')
+  const [error, setError] = useState('')
+  const [busy, setBusy] = useState(false)
 
-  const selectedRole = ROLES.find((r) => r.id === roleLabel)
-
-  const handleSubmit = (e) => {
+  const handleSubmit = async (e) => {
     e.preventDefault()
-    setRole({ email: email.trim() || 'dev@parivekshan.gov.in', role: roleLabel })
-    if (onSuccess) onSuccess(roleLabel)
-    else navigate('/dashboard')
+    setError('')
+    setBusy(true)
+    try {
+      const session = await login(email.trim(), password)
+      if (onSuccess) onSuccess(session.role)
+      else navigate('/dashboard')
+    } catch (err) {
+      setError(err.message || 'Sign-in failed')
+    } finally {
+      setBusy(false)
+    }
   }
 
   const inputCls =
@@ -28,6 +30,11 @@ export default function LoginForm({ onSuccess }) {
 
   return (
     <form onSubmit={handleSubmit} className="space-y-5">
+      {error && (
+        <div role="alert" className="rounded-lg border border-error/30 bg-risk-critical-bg px-3.5 py-2.5 text-[13px] text-error">
+          {error}
+        </div>
+      )}
       <div>
         <label htmlFor="signin-email" className="block text-[13px] font-medium text-text-secondary mb-1.5">
           Email
@@ -40,42 +47,32 @@ export default function LoginForm({ onSuccess }) {
           placeholder="you@parivekshan.gov.in"
           className={inputCls}
           autoComplete="username"
+          required
         />
       </div>
 
       <div>
-        <label htmlFor="signin-role" className="block text-[13px] font-medium text-text-secondary mb-1.5">
-          Role
+        <label htmlFor="signin-password" className="block text-[13px] font-medium text-text-secondary mb-1.5">
+          Password
         </label>
-        <div className="space-y-2">
-          {ROLES.map((r) => (
-            <button
-              key={r.id}
-              type="button"
-              onClick={() => setRoleLabel(r.id)}
-              className={`w-full text-left px-3.5 py-2.5 rounded-xl border transition-all ${
-                roleLabel === r.id
-                  ? 'border-primary bg-[#eef7dd] ring-1 ring-primary/20'
-                  : 'border-border-strong bg-surface-container-low hover:border-outline'
-              }`}
-            >
-              <span className="flex items-center justify-between gap-2">
-                <span className={`text-[13px] font-semibold ${roleLabel === r.id ? 'text-[#3E7D0D]' : 'text-text-primary'}`}>{r.label}</span>
-                {roleLabel === r.id && (
-                  <span className="material-symbols-outlined text-[15px] text-[#3E7D0D]">check_circle</span>
-                )}
-              </span>
-              <span className="block text-[12px] text-text-muted mt-0.5">{r.desc}</span>
-            </button>
-          ))}
-        </div>
+        <input
+          id="signin-password"
+          type="password"
+          value={password}
+          onChange={(e) => setPassword(e.target.value)}
+          placeholder="Enter your password"
+          className={inputCls}
+          autoComplete="current-password"
+          required
+        />
       </div>
 
       <button
         type="submit"
-        className="w-full py-3 rounded-full bg-[#0F2C59] text-[#bef264] text-[14px] font-bold tracking-[0.02em] hover:bg-[#111625] active:scale-[0.99] transition-all shadow-card"
+        disabled={busy}
+        className="w-full py-3 rounded-full bg-[#0F2C59] text-[#bef264] text-[14px] font-bold tracking-[0.02em] hover:bg-[#111625] active:scale-[0.99] transition-all shadow-card disabled:opacity-60"
       >
-        Enter dashboard
+        {busy ? 'Signing in…' : 'Sign in'}
       </button>
     </form>
   )

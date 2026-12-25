@@ -1,3 +1,4 @@
+import { apiFetch } from '../lib/api'
 import React, { useEffect, useState, useCallback, useMemo } from 'react'
 import { Link } from 'react-router-dom'
 import AppShell from '../components/layout/AppShell'
@@ -5,7 +6,6 @@ import EmptyState from '../components/EmptyState'
 import { useRole } from '../lib/roleContext'
 import { can, canManageAlert, scopeAlertsByRole } from '../lib/permissions'
 
-const API_BASE = import.meta.env.VITE_API_URL || 'http://localhost:5000'
 
 function severityCls(sev) {
   switch (sev) {
@@ -57,11 +57,11 @@ export default function Alerts() {
   const load = useCallback(() => {
     const ctrl = new AbortController()
     Promise.all([
-      fetch(`${API_BASE}/api/alerts`, { signal: ctrl.signal }).then((r) => {
+      apiFetch(`/api/alerts`, { signal: ctrl.signal }).then((r) => {
         if (!r.ok) throw new Error(`HTTP ${r.status}`)
         return r.json()
       }),
-      fetch(`${API_BASE}/api/projects`, { signal: ctrl.signal }).then((r) => {
+      apiFetch(`/api/projects`, { signal: ctrl.signal }).then((r) => {
         if (!r.ok) throw new Error(`HTTP ${r.status}`)
         return r.json()
       }),
@@ -80,7 +80,7 @@ export default function Alerts() {
   useEffect(() => load(), [load])
 
   const markRead = (id, is_read) => {
-    fetch(`${API_BASE}/api/alerts/${id}`, {
+    apiFetch(`/api/alerts/${id}`, {
       method: 'PATCH',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ is_read }),
@@ -129,7 +129,7 @@ export default function Alerts() {
 
   if (loading) {
     return (
-      <AppShell title="Alerts" subtitle={`${API_BASE}/api/alerts`}>
+      <AppShell title="Alerts" subtitle='/api/alerts'>
         <div className="py-24 text-center">
           <div className="w-9 h-9 border-[3px] border-primary border-t-transparent rounded-full animate-spin mx-auto mb-4"></div>
           <p className="text-[14px] text-text-muted">Loading alerts…</p>
@@ -140,7 +140,7 @@ export default function Alerts() {
 
   if (error) {
     return (
-      <AppShell title="Alerts" subtitle={`${API_BASE}/api/alerts`}>
+      <AppShell title="Alerts" subtitle='/api/alerts'>
         <div className="bg-surface-card border border-error/25 rounded-xl p-6 max-w-md mx-auto text-center shadow-card">
           <span className="material-symbols-outlined text-[32px] text-error mb-2">error_outline</span>
           <p className="font-semibold text-text-primary mb-1">Failed to load alerts</p>

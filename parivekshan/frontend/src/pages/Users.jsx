@@ -1,10 +1,10 @@
+import { apiFetch } from '../lib/api'
 import React, { useMemo, useState, useEffect } from 'react'
 import AppShell from '../components/layout/AppShell'
 import EmptyState from '../components/EmptyState'
 import { useRole } from '../lib/roleContext'
 import { can } from '../lib/permissions'
 
-const API_BASE = import.meta.env.VITE_API_URL || 'http://localhost:5000'
 
 const ROLE_LABELS = {
   admin: 'Ministry Admin',
@@ -54,7 +54,7 @@ export default function Users() {
 
   useEffect(() => {
     const ctrl = new AbortController()
-    fetch(`${API_BASE}/api/users`, { signal: ctrl.signal })
+    apiFetch(`/api/users`, { signal: ctrl.signal })
       .then((r) => { if (!r.ok) throw new Error(`HTTP ${r.status}`); return r.json() })
       .then((data) => setUsers(data))
       .catch((err) => { if (err.name !== 'AbortError') setError(err.message) })

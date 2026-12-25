@@ -1,8 +1,8 @@
 import { DISTRICT_OFFICER_DISTRICT } from './scoping'
 
-const ROLE_VIEWER = 'Viewer'
-const ROLE_DISTRICT = 'District Magistrate'
-const ROLE_ADMIN = 'Admin'
+const ROLE_VIEWER = 'viewer'
+const ROLE_DISTRICT = 'district_magistrate'
+const ROLE_ADMIN = 'admin'
 
 const ACTION_ROLES = {
   view_dashboard: [ROLE_VIEWER, ROLE_DISTRICT, ROLE_ADMIN],
@@ -27,13 +27,13 @@ export function can(role, action) {
 export function canEditProject(role, district) {
   if (!can(role, 'edit_project')) return false
   if (role === ROLE_ADMIN) return true
-  return (district || '') === DISTRICT_OFFICER_DISTRICT
+  return (district || '') === (DISTRICT_OFFICER_DISTRICT || 'West Bengal')
 }
 
 export function canManageAlert(role, district) {
   if (!can(role, 'mark_alert_read')) return false
   if (role === ROLE_ADMIN) return true
-  return (district || '') === DISTRICT_OFFICER_DISTRICT
+  return (district || '') === (DISTRICT_OFFICER_DISTRICT || 'West Bengal')
 }
 
 export function scopeAlertsByRole(alerts, role, districtByCode) {

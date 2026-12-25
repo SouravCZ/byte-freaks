@@ -1,10 +1,10 @@
+import { apiFetch } from '../lib/api'
 import React, { useEffect, useState, useMemo } from 'react'
 import { Link } from 'react-router-dom'
 import { useRole } from '../lib/roleContext'
 import { scopeProjects } from '../lib/scoping'
 import AppShell from '../components/layout/AppShell'
 
-const API_BASE = import.meta.env.VITE_API_URL || 'http://localhost:5000'
 
 function riskBand(score) {
   const n = Number(score)
@@ -32,12 +32,12 @@ export default function Analytics() {
   useEffect(() => {
     const ctrl = new AbortController()
     Promise.all([
-      fetch(`${API_BASE}/api/stats`, { signal: ctrl.signal }).then((r) => r.json()),
-      fetch(`${API_BASE}/api/blocks`, { signal: ctrl.signal }).then((r) => {
+      apiFetch(`/api/stats`, { signal: ctrl.signal }).then((r) => r.json()),
+      apiFetch(`/api/blocks`, { signal: ctrl.signal }).then((r) => {
         if (!r.ok) throw new Error(`HTTP ${r.status}`)
         return r.json()
       }),
-      fetch(`${API_BASE}/api/projects`, { signal: ctrl.signal }).then((r) => {
+      apiFetch(`/api/projects`, { signal: ctrl.signal }).then((r) => {
         if (!r.ok) throw new Error(`HTTP ${r.status}`)
         return r.json()
       }),
@@ -120,7 +120,7 @@ export default function Analytics() {
 
   if (loading) {
     return (
-      <AppShell title="District Analytics" subtitle={`${API_BASE}/api/blocks`}>
+      <AppShell title="District Analytics" subtitle='/api/blocks'>
         <div className="py-24 text-center">
           <div className="w-9 h-9 border-[3px] border-primary border-t-transparent rounded-full animate-spin mx-auto mb-4"></div>
           <p className="text-[14px] text-text-muted">Loading analytics…</p>
@@ -131,7 +131,7 @@ export default function Analytics() {
 
   if (error) {
     return (
-      <AppShell title="District Analytics" subtitle={`${API_BASE}/api/blocks`}>
+      <AppShell title="District Analytics" subtitle='/api/blocks'>
         <div className="bg-surface-card border border-error/25 rounded-xl p-6 max-w-md mx-auto text-center shadow-card">
           <span className="material-symbols-outlined text-[32px] text-error mb-2">error_outline</span>
           <p className="font-semibold text-text-primary mb-1">Failed to load analytics</p>

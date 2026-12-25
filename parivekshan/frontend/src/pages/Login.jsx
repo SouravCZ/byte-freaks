@@ -52,13 +52,13 @@ export default function Login() {
           <div className="bg-surface-card rounded-2xl border border-border-crisp shadow-card p-8">
             <div className="mb-6">
               <h2 className="text-xl font-semibold text-text-primary tracking-tight">Sign in</h2>
-              <p className="text-sm text-text-muted mt-1">Authorised officials only. Identity is verified against the NIC directory.</p>
+              <p className="text-sm text-text-muted mt-1">Authorised officials only. Sign in with your account credentials.</p>
             </div>
 
             <LoginForm />
 
             <p className="text-[11px] text-text-muted text-center mt-6 border-t border-border-crisp pt-4 leading-relaxed">
-              Demo environment — no password is required and no data leaves your browser.
+              Credentials are verified against the Parivekshan API.
             </p>
           </div>
 

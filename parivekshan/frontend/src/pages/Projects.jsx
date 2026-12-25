@@ -1,3 +1,4 @@
+import { apiFetch } from '../lib/api'
 import React, { useEffect, useState, useMemo } from 'react'
 import { Link } from 'react-router-dom'
 import { useRole } from '../lib/roleContext'
@@ -6,7 +7,6 @@ import AppShell from '../components/layout/AppShell'
 import RiskTag from '../components/ui/RiskTag'
 import EmptyState from '../components/EmptyState'
 
-const API_BASE = import.meta.env.VITE_API_URL || 'http://localhost:5000'
 
 function statusCls(status) {
   switch (status) {
@@ -45,7 +45,7 @@ export default function Projects() {
 
   useEffect(() => {
     const ctrl = new AbortController()
-    fetch(`${API_BASE}/api/projects`, { signal: ctrl.signal })
+    apiFetch(`/api/projects`, { signal: ctrl.signal })
       .then((r) => {
         if (!r.ok) throw new Error(`HTTP ${r.status}`)
         return r.json()
@@ -91,7 +91,7 @@ export default function Projects() {
 
   if (loading) {
     return (
-      <AppShell title="Project Directory" subtitle={`${API_BASE}/api/projects`}>
+      <AppShell title="Project Directory" subtitle='/api/projects'>
         <div className="py-24 text-center">
           <div className="w-9 h-9 border-[3px] border-primary border-t-transparent rounded-full animate-spin mx-auto mb-4"></div>
           <p className="text-[14px] text-text-muted">Loading projects…</p>
@@ -102,12 +102,12 @@ export default function Projects() {
 
   if (error) {
     return (
-      <AppShell title="Project Directory" subtitle={`${API_BASE}/api/projects`}>
+      <AppShell title="Project Directory" subtitle='/api/projects'>
         <div className="bg-surface-card border border-error/25 rounded-xl p-6 max-w-md mx-auto text-center shadow-card">
           <span className="material-symbols-outlined text-[32px] text-error mb-2">error_outline</span>
           <p className="font-semibold text-text-primary mb-1">Failed to load projects</p>
           <p className="text-sm text-text-muted">{error}</p>
-          <p className="text-xs text-text-muted mt-3 font-mono">{API_BASE}/api/projects</p>
+          <p className="text-xs text-text-muted mt-3 font-mono">/api/projects</p>
         </div>
       </AppShell>
     )

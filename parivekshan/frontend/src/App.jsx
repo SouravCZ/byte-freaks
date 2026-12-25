@@ -17,8 +17,8 @@ import { useRole } from './lib/roleContext'
 import { can } from './lib/permissions'
 
 function Protected({ children }) {
-  const { role } = useRole()
-  if (!role) return <Navigate to="/login" replace />
+  const { token } = useRole()
+  if (!token) return <Navigate to="/login" replace />
   return children
 }
 

@@ -1,3 +1,4 @@
+import { apiFetch } from '../lib/api'
 import React, { useEffect, useState, useMemo } from 'react'
 import { Link } from 'react-router-dom'
 import { AreaChart, Area, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer } from 'recharts'
@@ -7,7 +8,6 @@ import AppShell from '../components/layout/AppShell'
 import EmptyState from '../components/EmptyState'
 import RiskTag from '../components/ui/RiskTag'
 
-const API_BASE = import.meta.env.VITE_API_URL || 'http://localhost:5000'
 
 function statusCls(status) {
   switch (status) {
@@ -49,12 +49,12 @@ export default function Overview() {
   useEffect(() => {
     const ctrl = new AbortController()
     Promise.all([
-      fetch(`${API_BASE}/api/stats`, { signal: ctrl.signal }).then((r) => r.json()),
-      fetch(`${API_BASE}/api/projects`, { signal: ctrl.signal }).then((r) => {
+      apiFetch(`/api/stats`, { signal: ctrl.signal }).then((r) => r.json()),
+      apiFetch(`/api/projects`, { signal: ctrl.signal }).then((r) => {
         if (!r.ok) throw new Error(`HTTP ${r.status}`)
         return r.json()
       }),
-      fetch(`${API_BASE}/api/blocks`, { signal: ctrl.signal }).then((r) => {
+      apiFetch(`/api/blocks`, { signal: ctrl.signal }).then((r) => {
         if (!r.ok) throw new Error(`HTTP ${r.status}`)
         return r.json()
       }),

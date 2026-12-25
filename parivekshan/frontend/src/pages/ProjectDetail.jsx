@@ -1,3 +1,4 @@
+import { apiFetch } from '../lib/api'
 import React, { useEffect, useState } from 'react'
 import { Helmet } from 'react-helmet-async'
 import { Link, useParams, useNavigate } from 'react-router-dom'
@@ -7,7 +8,6 @@ import ProjectMap from '../components/dashboard/ProjectMap'
 import { useRole } from '../lib/roleContext'
 import { can, canEditProject } from '../lib/permissions'
 
-const API_BASE = import.meta.env.VITE_API_URL || 'http://localhost:5000'
 
 function severityCls(sev) {
   switch (sev) {
@@ -54,7 +54,7 @@ export default function ProjectDetail() {
     const ctrl = new AbortController()
     setLoading(true)
     setError(null)
-    fetch(`${API_BASE}/api/projects/${id}`, { signal: ctrl.signal })
+    apiFetch(`/api/projects/${id}`, { signal: ctrl.signal })
       .then(async (r) => {
         if (!r.ok) {
           const body = await r.json().catch(() => ({}))
@@ -111,7 +111,7 @@ export default function ProjectDetail() {
 
   const handleDelete = () => {
     if (!window.confirm(`Delete ${project.code} — ${project.name}? This cannot be undone.`)) return
-    fetch(`${API_BASE}/api/projects/${id}`, { method: 'DELETE' })
+    apiFetch(`/api/projects/${id}`, { method: 'DELETE' })
       .then(async (r) => {
         if (!r.ok) {
           const body = await r.json().catch(() => ({}))
