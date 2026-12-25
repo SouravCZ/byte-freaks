@@ -22,6 +22,9 @@ ml/data/output/*
 !ml/data/output/projects.csv
 ml/data/raw/
 *.log
+models/candidate/
+models/archive/
+models/retrain_log.jsonl
 
 # OS/editor
 .DS_Store

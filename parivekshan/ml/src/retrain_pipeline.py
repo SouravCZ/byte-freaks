@@ -1,397 +1,228 @@
-﻿"""
-Retrain pipeline for Freebuff delay-risk model.
-Loads data from PostgreSQL, trains candidate model, promotes if it beats current.
+﻿"""Gated retrain pipeline for the XGBoost delay-risk classifier.
+
+Trains a candidate into models/candidate/ using the exact 29-feature pipeline from
+train.py, evaluates both candidate and active model on the same fixed holdout, and
+promotes only when configurable thresholds are met. Every attempt is logged to
+models/retrain_log.jsonl.
+
+Environment variables:
+    RETRAIN_MIN_ACCURACY     absolute minimum candidate accuracy (default 0.0)
+    RETRAIN_MIN_IMPROVEMENT  required accuracy gain over active (default 0.01)
+    RETRAIN_MAX_REGRESSION   max allowed weighted-F1 regression (default 0.01)
+    RETRAIN_DATA_CSV         optional dataset path; defaults to canonical synthetic CSV
 
 Usage:
-    python retrain_pipeline.py
+    python retrain_pipeline.py [--csv PATH]
 """
 
-import os
-import sys
+import argparse
 import json
+import os
 import shutil
+import sys
 from datetime import datetime
 
+import joblib
 import numpy as np
 import pandas as pd
-import joblib
-from sklearn.model_selection import train_test_split, StratifiedKFold, cross_val_score
-from sklearn.preprocessing import LabelEncoder
-from sklearn.metrics import accuracy_score, f1_score, roc_auc_score
-from sklearn.utils.class_weight import compute_sample_weight
 import xgboost as xgb
+from sklearn.metrics import accuracy_score, f1_score
+from sklearn.model_selection import train_test_split
+from sklearn.preprocessing import LabelEncoder
+from sklearn.utils.class_weight import compute_sample_weight
+
+from train import (
+    CAT_COLS,
+    TARGET_CLASSES,
+    engineer_features,
+    get_feature_columns,
+)
 
 SCRIPT_DIR = os.path.dirname(os.path.abspath(__file__))
-ML_DIR = os.path.dirname(SCRIPT_DIR)
-MODELS_DIR = os.path.join(SCRIPT_DIR, '..', '..', 'models')
+MODELS_DIR = os.path.abspath(os.path.join(SCRIPT_DIR, '..', '..', 'models'))
+CANDIDATE_DIR = os.path.join(MODELS_DIR, 'candidate')
+ARCHIVE_DIR = os.path.join(MODELS_DIR, 'archive')
+ACTIVE_MODEL = os.path.join(MODELS_DIR, 'xgb_risk_synthetic_v2.joblib')
+ACTIVE_ENCODERS = os.path.join(MODELS_DIR, 'label_encoders.joblib')
+ACTIVE_META = os.path.join(MODELS_DIR, 'feature_meta.json')
+ACTIVE_METRICS = os.path.join(MODELS_DIR, 'model_metrics.json')
+LOG_PATH = os.path.join(MODELS_DIR, 'retrain_log.jsonl')
+DEFAULT_CSV = os.path.abspath(os.path.join(SCRIPT_DIR, '..', 'data', 'output', 'projects.csv'))
 
-# Minimum accuracy gate
-MIN_ACCURACY = 0.30
-
-# Promotion criteria
-MAX_REGRESSION = 0.02  # No metric can drop by more than this
-
-
-def load_data_from_db():
-    """Load labeled data from PostgreSQL."""
-    import psycopg2
-    from dotenv import load_dotenv
-    load_dotenv(os.path.join(ML_DIR, '..', 'backend', '.env'))
-
-    conn = psycopg2.connect(
-        host=os.getenv('PGHOST', 'localhost'),
-        port=os.getenv('PGPORT', '5432'),
-        dbname=os.getenv('PGDATABASE', 'parivekshan'),
-        user=os.getenv('PGUSER', 'parivekshan'),
-        password=os.getenv('PGPASSWORD', 'parivekshan'),
-    )
-
-    # Load projects
-    query = """
-        SELECT p.*, b.name as block_name, b.district
-        FROM projects p
-        LEFT JOIN blocks b ON b.id = p.block_id
-    """
-    df = pd.read_sql(query, conn)
-    conn.close()
-
-    print(f"Loaded {len(df)} projects from database")
-    return df
+MIN_ACCURACY = float(os.getenv('RETRAIN_MIN_ACCURACY', '0.0'))
+MIN_IMPROVEMENT = float(os.getenv('RETRAIN_MIN_IMPROVEMENT', '0.01'))
+MAX_REGRESSION = float(os.getenv('RETRAIN_MAX_REGRESSION', '0.01'))
 
 
-def load_current_metrics():
-    """Load current model metrics for comparison."""
-    metrics_path = os.path.join(MODELS_DIR, 'model_metrics.json')
-    if os.path.exists(metrics_path):
-        with open(metrics_path, 'r') as f:
-            return json.load(f)
-    return None
+def load_data(csv_path):
+    df = pd.read_csv(csv_path)
+    df, encoders = engineer_features(df)
+    return df, encoders
 
 
-def engineer_features(df):
-    """Engineer features from project data."""
-    df = df.copy()
-
-    # Fill numeric columns
-    numeric_cols = [
-        'risk_score', 'delay_days', 'lead_time_days',
-        'mouzas_affected', 'area_hectares', 'approval_pending_days',
-        'stakeholder_responsiveness', 'compensation_disbursed_pct',
-        'affected_family_count', 'displaced_families',
-    ]
-    for col in numeric_cols:
-        if col in df.columns:
-            df[col] = pd.to_numeric(df[col], errors='coerce').fillna(0)
-
-    # Map DB column names to model feature names
-    col_mapping = {
-        'area_hectares': 'area_acquired_hectares',
-        'approval_pending_days': 'dispute_duration_days',
-        'stakeholder_responsiveness': 'stakeholder_responsiveness_score',
-        'affected_family_count': 'affected_families',
-        'legal_dispute_flag': 'legal_dispute_int',
+def evaluate_on_holdout(model, X_test, y_test):
+    preds = model.predict(X_test)
+    return {
+        'accuracy': float(accuracy_score(y_test, preds)),
+        'f1_weighted': float(f1_score(y_test, preds, average='weighted', zero_division=0)),
     }
 
-    for old_name, new_name in col_mapping.items():
-        if old_name in df.columns:
-            df[new_name] = df[old_name]
 
-    # Label encode categoricals
-    cat_cols = ['state', 'project_type']
-    encoders = {}
-    for col in cat_cols:
-        if col in df.columns:
-            le = LabelEncoder()
-            df[f'{col}_enc'] = le.fit_transform(df[col].astype(str))
-            encoders[col] = le
-
-    # Create derived features
-    if 'compensation_disbursed_pct' in df.columns:
-        df['compensation_gap_pct'] = 1.0 - (df['compensation_disbursed_pct'] / 100.0).clip(0, 1)
-    else:
-        df['compensation_gap_pct'] = 0.5
-
-    if 'affected_families' in df.columns and 'displaced_families' in df.columns:
-        df['displaced_ratio'] = df['displaced_families'] / df['affected_families'].clip(lower=1)
-    else:
-        df['displaced_ratio'] = 0.3
-
-    # Feature columns (matching model_server.py encode_project)
-    feature_cols = [
-        'area_acquired_hectares',
-        'dispute_duration_days',
-        'stakeholder_responsiveness_score',
-        'compensation_disbursed_pct',
-        'affected_families',
-        'displaced_families',
-        'legal_dispute_int',
-        'state_enc',
-        'project_type_enc',
-        'compensation_gap_pct',
-        'displaced_ratio',
-    ]
-
-    # Filter to available columns
-    feature_cols = [c for c in feature_cols if c in df.columns]
-
-    return df, feature_cols, encoders
-
-
-def train_candidate(df, feature_cols, encoders):
-    """Train a candidate model and return metrics."""
-    from train import STAGE_COLS, OPERATIONAL_COLS, COMP_FAM_COLS, BOOL_COLS, CAT_COLS
-
-    # Try to derive risk_category from risk_score
-    if 'risk_score' in df.columns:
-        df['risk_category'] = pd.cut(
-            df['risk_score'],
-            bins=[0, 25, 50, 75, 100],
-            labels=['Low', 'Medium', 'High', 'Critical'],
-            include_lowest=True,
-        )
-    elif 'delay_days' in df.columns:
-        df['risk_category'] = pd.cut(
-            df['delay_days'],
-            bins=[-1, 30, 90, 180, float('inf')],
-            labels=['Low', 'Medium', 'High', 'Critical'],
-        )
-    else:
-        raise ValueError("Cannot derive risk_category from data")
-
-    # Drop rows without labels
-    df = df.dropna(subset=['risk_category'])
-    if len(df) < 10:
-        raise ValueError(f"Not enough labeled data: {len(df)} rows")
-
-    # Encode target
-    TARGET_CLASSES = ['Low', 'Medium', 'High', 'Critical']
-    target_le = LabelEncoder()
-    target_le.classes_ = np.array(TARGET_CLASSES)
-    df['target'] = target_le.transform(df['risk_category'])
-
-    X = df[feature_cols].fillna(0).values
-    y = df['target'].values
-
-    # Split
-    X_train, X_test, y_train, y_test = train_test_split(
-        X, y, test_size=0.2, stratify=y, random_state=42
-    )
-
+def train_candidate(X_train, y_train):
     sample_weights = compute_sample_weight('balanced', y_train)
-
-    # Train
     model = xgb.XGBClassifier(
-        n_estimators=200,
-        max_depth=6,
-        learning_rate=0.1,
+        n_estimators=300,
+        max_depth=8,
+        learning_rate=0.05,
         subsample=0.8,
         colsample_bytree=0.8,
-        min_child_weight=3,
+        min_child_weight=5,
         gamma=0.1,
         reg_alpha=0.1,
         reg_lambda=1.0,
-        objective='binary:logistic',
-        eval_metric='auc',
+        objective='multi:softprob',
+        num_class=len(TARGET_CLASSES),
+        eval_metric='mlogloss',
         random_state=42,
     )
-
-    # Use binary for 2-class or multi for 4-class
-    if len(TARGET_CLASSES) == 2:
-        model = xgb.XGBClassifier(
-            n_estimators=200,
-            max_depth=6,
-            learning_rate=0.1,
-            subsample=0.8,
-            colsample_bytree=0.8,
-            min_child_weight=3,
-            gamma=0.1,
-            reg_alpha=0.1,
-            reg_lambda=1.0,
-            objective='binary:logistic',
-            eval_metric='auc',
-            random_state=42,
-        )
-    else:
-        model = xgb.XGBClassifier(
-            n_estimators=200,
-            max_depth=6,
-            learning_rate=0.1,
-            subsample=0.8,
-            colsample_bytree=0.8,
-            min_child_weight=3,
-            gamma=0.1,
-            reg_alpha=0.1,
-            reg_lambda=1.0,
-            objective='multi:softprob',
-            num_class=len(TARGET_CLASSES),
-            eval_metric='mlogloss',
-            random_state=42,
-        )
-
     model.fit(X_train, y_train, sample_weight=sample_weights)
-
-    # Evaluate
-    y_pred = model.predict(X_test)
-    accuracy = accuracy_score(y_test, y_pred)
-    f1 = f1_score(y_test, y_pred, average='weighted', zero_division=0)
-
-    try:
-        y_proba = model.predict_proba(X_test)
-        if len(TARGET_CLASSES) == 2:
-            auc = roc_auc_score(y_test, y_proba[:, 1])
-        else:
-            auc = roc_auc_score(y_test, y_proba, multi_class='ovr', average='weighted')
-    except Exception:
-        auc = 0.0
-
-    return {
-        'model': model,
-        'accuracy': accuracy,
-        'f1_weighted': f1,
-        'auc': auc,
-        'feature_cols': feature_cols,
-        'encoders': encoders,
-        'target_classes': TARGET_CLASSES,
-        'n_train': X_train.shape[0],
-        'n_test': X_test.shape[0],
-    }
+    return model
 
 
-def should_promote(candidate_metrics, current_metrics):
-    """Determine if candidate should replace current model."""
-    if current_metrics is None:
-        return candidate_metrics['accuracy'] >= MIN_ACCURACY
-
-    if candidate_metrics['accuracy'] < MIN_ACCURACY:
-        print(f"Candidate accuracy {candidate_metrics['accuracy']:.4f} below minimum {MIN_ACCURACY}")
-        return False
-
-    # Check if at least one metric improved
-    improved = (
-        candidate_metrics['accuracy'] > current_metrics.get('accuracy', 0) or
-        candidate_metrics['f1_weighted'] > current_metrics.get('f1_weighted', 0) or
-        candidate_metrics['auc'] > current_metrics.get('auc', 0)
-    )
-
-    # Check no metric regressed too much
-    no_regression = (
-        current_metrics.get('accuracy', 0) - candidate_metrics['accuracy'] <= MAX_REGRESSION and
-        current_metrics.get('f1_weighted', 0) - candidate_metrics['f1_weighted'] <= MAX_REGRESSION
-    )
-
-    return improved and no_regression
-
-
-def promote_model(candidate_result):
-    """Save candidate model as the new current model."""
+def append_log(entry):
     os.makedirs(MODELS_DIR, exist_ok=True)
+    with open(LOG_PATH, 'a', encoding='utf-8', newline='\n') as fh:
+        fh.write(json.dumps(entry, default=str) + '\n')
 
+
+def promote(candidate_result, timestamp, encoders, feature_cols):
+    os.makedirs(ARCHIVE_DIR, exist_ok=True)
+    for src, name in [
+        (ACTIVE_MODEL, 'xgb_risk_synthetic_v2.joblib'),
+        (ACTIVE_ENCODERS, 'label_encoders.joblib'),
+        (ACTIVE_META, 'feature_meta.json'),
+        (ACTIVE_METRICS, 'model_metrics.json'),
+    ]:
+        if os.path.exists(src):
+            shutil.copy2(src, os.path.join(ARCHIVE_DIR, f'{timestamp}_{name}'))
+
+    shutil.copy2(candidate_result['model_path'], ACTIVE_MODEL)
+    shutil.copy2(candidate_result['encoders_path'], ACTIVE_ENCODERS)
+    shutil.copy2(candidate_result['meta_path'], ACTIVE_META)
+    shutil.copy2(candidate_result['metrics_path'], ACTIVE_METRICS)
+
+
+def run_pipeline(csv_path=None):
+    csv_path = csv_path or os.getenv('RETRAIN_DATA_CSV') or DEFAULT_CSV
     timestamp = datetime.now().strftime('%Y%m%d_%H%M%S')
-
-    # Archive old model
-    current_path = os.path.join(MODELS_DIR, 'xgb_risk_synthetic_v2.joblib')
-    if os.path.exists(current_path):
-        archive_path = os.path.join(MODELS_DIR, f'xgb_risk_{timestamp}.joblib')
-        shutil.copy2(current_path, archive_path)
-        print(f"Archived old model to {archive_path}")
-
-    # Save new model
-    model_path = os.path.join(MODELS_DIR, 'xgb_risk_synthetic_v2.joblib')
-    joblib.dump(candidate_result['model'], model_path)
-
-    # Save encoders
-    encoders_path = os.path.join(MODELS_DIR, 'label_encoders.joblib')
-    joblib.dump(candidate_result['encoders'], encoders_path)
-
-    # Save feature meta
-    meta_path = os.path.join(MODELS_DIR, 'feature_meta.json')
-    feature_meta = {
-        'feature_cols': candidate_result['feature_cols'],
-        'target_classes': candidate_result['target_classes'],
-        'encoder_classes': {
-            col: candidate_result['encoders'][col].classes_.tolist()
-            for col in candidate_result['encoders']
+    entry = {
+        'timestamp': datetime.now().isoformat(),
+        'dataset': os.path.relpath(csv_path, os.path.abspath(os.path.join(SCRIPT_DIR, '..', '..'))),
+        'thresholds': {
+            'min_accuracy': MIN_ACCURACY,
+            'min_improvement': MIN_IMPROVEMENT,
+            'max_regression': MAX_REGRESSION,
         },
+        'status': 'error',
     }
-    with open(meta_path, 'w') as f:
-        json.dump(feature_meta, f, indent=2)
-
-    # Save metrics
-    metrics_path = os.path.join(MODELS_DIR, 'model_metrics.json')
-    metrics = {
-        'model_version': f'retrain_{timestamp}',
-        'accuracy': candidate_result['accuracy'],
-        'f1_weighted': candidate_result['f1_weighted'],
-        'auc': candidate_result['auc'],
-        'n_train': candidate_result['n_train'],
-        'n_test': candidate_result['n_test'],
-        'training_date': datetime.now().isoformat(),
-    }
-    with open(metrics_path, 'w') as f:
-        json.dump(metrics, f, indent=2)
-
-    print(f"New model saved to {model_path}")
-    return metrics
-
-
-def run_pipeline():
-    """Run the full retrain pipeline."""
-    print("=" * 60)
-    print("Freebuff Retrain Pipeline")
-    print("=" * 60)
-
     try:
-        # Load data
-        df = load_data_from_db()
-    except Exception as e:
-        print(f"Could not load from DB: {e}")
-        print("Falling back to synthetic data...")
-        csv_path = os.path.join(ML_DIR, '..', 'data', 'output', 'projects.csv')
-        if not os.path.exists(csv_path):
-            print("Generating synthetic data...")
-            from generate_dataset import main as gen_main
-            gen_main()
-        df = pd.read_csv(csv_path)
+        os.makedirs(CANDIDATE_DIR, exist_ok=True)
+        df, encoders = load_data(csv_path)
+        feature_cols = get_feature_columns()
+        target_le = LabelEncoder()
+        target_le.classes_ = np.array(TARGET_CLASSES)
+        y = target_le.transform(df['risk_category'])
+        X = df[feature_cols].fillna(0).values
 
-    # Load current metrics
-    current_metrics = load_current_metrics()
-    if current_metrics:
-        print(f"Current model - Accuracy: {current_metrics.get('accuracy', 'N/A'):.4f}")
-    else:
-        print("No current model found.")
+        X_train, X_test, y_train, y_test = train_test_split(
+            X, y, test_size=0.2, stratify=y, random_state=42
+        )
 
-    # Engineer features
-    df, feature_cols, encoders = engineer_features(df)
-    print(f"Features: {feature_cols}")
+        candidate = train_candidate(X_train, y_train)
+        candidate_metrics = evaluate_on_holdout(candidate, X_test, y_test)
 
-    # Train candidate
-    print("\nTraining candidate model...")
-    candidate_result = train_candidate(df, feature_cols, encoders)
-    print(f"Candidate - Accuracy: {candidate_result['accuracy']:.4f}, "
-          f"F1: {candidate_result['f1_weighted']:.4f}, "
-          f"AUC: {candidate_result['auc']:.4f}")
+        active_metrics = None
+        if os.path.exists(ACTIVE_MODEL):
+            active = joblib.load(ACTIVE_MODEL)
+            active_metrics = evaluate_on_holdout(active, X_test, y_test)
+        else:
+            with open(ACTIVE_METRICS, 'r', encoding='utf-8') as fh:
+                m = json.load(fh)
+            active_metrics = {'accuracy': m['accuracy'], 'f1_weighted': m['f1_weighted']}
 
-    # Compare and promote
-    if should_promote(candidate_result, current_metrics):
-        print("\nâœ“ Candidate promotes successfully!")
-        new_metrics = promote_model(candidate_result)
-        return {
-            'status': 'promoted',
-            'metrics': new_metrics,
+        entry['active'] = active_metrics
+        entry['candidate'] = candidate_metrics
+
+        acc_gain = candidate_metrics['accuracy'] - active_metrics['accuracy']
+        f1_regression = active_metrics['f1_weighted'] - candidate_metrics['f1_weighted']
+        meets_gate = (
+            candidate_metrics['accuracy'] >= MIN_ACCURACY
+            and acc_gain >= MIN_IMPROVEMENT
+            and f1_regression <= MAX_REGRESSION
+        )
+        entry['accuracy_gain'] = float(acc_gain)
+        entry['f1_regression'] = float(f1_regression)
+        entry['meets_gate'] = bool(meets_gate)
+
+        candidate_result = {
+            'model_path': os.path.join(CANDIDATE_DIR, f'xgb_candidate_{timestamp}.joblib'),
+            'encoders_path': os.path.join(CANDIDATE_DIR, f'label_encoders_{timestamp}.joblib'),
+            'meta_path': os.path.join(CANDIDATE_DIR, f'feature_meta_{timestamp}.json'),
+            'metrics_path': os.path.join(CANDIDATE_DIR, f'metrics_{timestamp}.json'),
         }
-    else:
-        print("\nâœ— Candidate does not meet promotion criteria.")
-        return {
-            'status': 'rejected',
-            'candidate': {
-                'accuracy': candidate_result['accuracy'],
-                'f1_weighted': candidate_result['f1_weighted'],
-                'auc': candidate_result['auc'],
-            },
-            'current': current_metrics,
-        }
+        joblib.dump(candidate, candidate_result['model_path'])
+        joblib.dump(encoders, candidate_result['encoders_path'])
+        with open(candidate_result['meta_path'], 'w', encoding='utf-8') as fh:
+            json.dump(
+                {
+                    'feature_cols': feature_cols,
+                    'target_classes': TARGET_CLASSES,
+                    'encoder_classes': {
+                        col: encoders[col].classes_.tolist() for col in CAT_COLS
+                    },
+                },
+                fh,
+                indent=2,
+            )
+        with open(candidate_result['metrics_path'], 'w', encoding='utf-8') as fh:
+            json.dump(
+                {
+                    'model_version': f'candidate_{timestamp}',
+                    **candidate_metrics,
+                    'n_train': int(X_train.shape[0]),
+                    'n_test': int(X_test.shape[0]),
+                    'n_features': int(X.shape[1]),
+                    'training_date': datetime.now().isoformat(),
+                },
+                fh,
+                indent=2,
+            )
+
+        if meets_gate:
+            promote(candidate_result, timestamp, encoders, feature_cols)
+            entry['status'] = 'promoted'
+            print(f"Promoted candidate: accuracy {candidate_metrics['accuracy']:.4f} "
+                  f"(gain {acc_gain:+.4f}), F1 {candidate_metrics['f1_weighted']:.4f}")
+        else:
+            entry['status'] = 'rejected'
+            print(f"Rejected candidate: accuracy {candidate_metrics['accuracy']:.4f} "
+                  f"(gain {acc_gain:+.4f}), F1 {candidate_metrics['f1_weighted']:.4f} "
+                  f"(regression {f1_regression:+.4f})")
+    except Exception as exc:
+        entry['error'] = str(exc)
+        print(f"Retrain failed: {exc}")
+    finally:
+        append_log(entry)
+    return entry
+
+
+def main():
+    parser = argparse.ArgumentParser(description='Gated XGBoost retrain pipeline')
+    parser.add_argument('--csv', default=None, help='Dataset CSV path')
+    args = parser.parse_args()
+    result = run_pipeline(args.csv)
+    print(json.dumps(result, indent=2, default=str))
 
 
 if __name__ == '__main__':
-    result = run_pipeline()
-    print(f"\nResult: {json.dumps(result, indent=2, default=str)}")
+    main()

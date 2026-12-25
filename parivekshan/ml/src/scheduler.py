@@ -1,68 +1,54 @@
-"""
-Scheduler for periodic model retraining.
-Runs the retrain pipeline on a configurable interval.
+"""Opt-in scheduler wrapper for the gated retrain pipeline.
+
+This module NEVER replaces the active model on its own. It requires both the
+explicit --enabled flag and ENABLE_SCHEDULER=true plus ENABLE_RETRAIN=true in the
+environment; otherwise it exits immediately. All retrain attempts still go through
+retrain_pipeline.run_pipeline() and its promotion thresholds and audit log.
 
 Usage:
-    python scheduler.py [--interval HOURS]
+    ENABLE_SCHEDULER=true ENABLE_RETRAIN=true python scheduler.py --enabled --interval 24
 """
 
+import argparse
 import os
 import sys
 import time
-import argparse
-import logging
-from datetime import datetime
-
-logging.basicConfig(
-    level=logging.INFO,
-    format='%(asctime)s - %(name)s - %(levelname)s - %(message)s'
-)
-logger = logging.getLogger('scheduler')
 
 SCRIPT_DIR = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, SCRIPT_DIR)
-ML_DIR = os.path.dirname(SCRIPT_DIR)
 
 
-def run_retrain():
-    """Run the retrain pipeline."""
+def run_once():
     from retrain_pipeline import run_pipeline
-    logger.info("Starting retrain pipeline...")
-    try:
-        result = run_pipeline()
-        logger.info(f"Retrain complete: {result.get('status', 'unknown')}")
-        return result
-    except Exception as e:
-        logger.error(f"Retrain failed: {e}")
-        return {'status': 'error', 'message': str(e)}
+    return run_pipeline()
 
 
 def main():
-    parser = argparse.ArgumentParser(description='Freebuff Model Retrain Scheduler')
-    parser.add_argument('--interval', type=float, default=1.0,
-                        help='Retrain interval in hours (default: 1.0)')
-    parser.add_argument('--once', action='store_true',
-                        help='Run once and exit')
+    parser = argparse.ArgumentParser(description='Opt-in gated retrain scheduler')
+    parser.add_argument('--interval', type=float, default=24.0, help='Hours between attempts')
+    parser.add_argument('--enabled', action='store_true', help='Explicit opt-in flag')
+    parser.add_argument('--once', action='store_true', help='Run one attempt and exit')
     args = parser.parse_args()
 
-    interval_seconds = args.interval * 3600
+    if (
+        not args.enabled
+        or os.getenv('ENABLE_SCHEDULER') != 'true'
+        or os.getenv('ENABLE_RETRAIN') != 'true'
+    ):
+        print(
+            'Scheduler disabled. Retraining never runs on a timer by default. '
+            'To opt in, pass --enabled and set ENABLE_SCHEDULER=true and ENABLE_RETRAIN=true.'
+        )
+        return 1
 
-    logger.info(f"Scheduler started. Interval: {args.interval} hours ({interval_seconds}s)")
-
+    run_once()
     if args.once:
-        result = run_retrain()
-        print(f"Result: {result}")
-        return
+        return 0
 
     while True:
-        try:
-            run_retrain()
-        except Exception as e:
-            logger.error(f"Scheduler cycle failed: {e}")
-
-        logger.info(f"Next retrain in {args.interval} hours...")
-        time.sleep(interval_seconds)
+        time.sleep(args.interval * 3600)
+        run_once()
 
 
 if __name__ == '__main__':
-    main()
+    sys.exit(main())
