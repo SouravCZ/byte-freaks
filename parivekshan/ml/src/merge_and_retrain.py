@@ -6,9 +6,7 @@ Merge new states mock data into existing datasets and retrain the model.
 """
 
 import os
-import sys
 import pandas as pd
-import numpy as np
 
 SCRIPT_DIR = os.path.dirname(os.path.abspath(__file__))
 ML_DIR = os.path.dirname(SCRIPT_DIR)

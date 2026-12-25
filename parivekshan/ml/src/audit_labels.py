@@ -9,7 +9,6 @@ Usage:
     python audit_labels.py [path_to_dataset.csv]
 """
 
-import csv
 import json
 import os
 import sys

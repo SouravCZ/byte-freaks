@@ -5,8 +5,6 @@ Provides feature importance and individual prediction explanations.
 
 import os
 import json
-import numpy as np
-import joblib
 
 SCRIPT_DIR = os.path.dirname(os.path.abspath(__file__))
 ML_DIR = os.path.dirname(SCRIPT_DIR)
@@ -85,7 +83,6 @@ def _generate_recommendations(factors, category):
 
     for f in factors[:3]:
         feat = f['feature']
-        val = f['value']
         direction = f['direction']
 
         if 'compensation_gap' in feat and 'increases' in direction:

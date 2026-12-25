@@ -5,11 +5,9 @@ Output: data/output/projects.csv
 """
 
 import os
-import sys
 import random
 import numpy as np
 import pandas as pd
-from datetime import datetime, timedelta
 
 random.seed(42)
 np.random.seed(42)
@@ -86,10 +84,6 @@ def generate_project(idx):
     documentation_complete = int(random.random() > risk_factor * 0.4)
     rr_required = int(project_type in ['Resettlement', 'Highway'] or random.random() < 0.5)
 
-    # Derived features
-    compensation_gap = 1.0 - compensation_disbursed_pct
-    displaced_ratio = displaced_families / max(affected_families, 1)
-
     # Assign risk category based on derived factors
     risk_score = (
         0.3 * risk_factor +
@@ -147,7 +141,7 @@ def main():
     df.to_csv(output_path, index=False)
 
     print(f"Generated {NUM_PROJECTS} projects -> {output_path}")
-    print(f"\nRisk category distribution:")
+    print("\nRisk category distribution:")
     print(df['risk_category'].value_counts().to_string())
     print(f"\nFeature columns: {len(df.columns)}")
     print(f"Sample row:\n{df.iloc[0].to_dict()}")

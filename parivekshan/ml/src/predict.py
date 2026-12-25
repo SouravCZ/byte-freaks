@@ -188,7 +188,6 @@ class RiskPredictor:
     def _get_top_factors(self, x, class_idx, top_n=5):
         """Get top contributing features via SHAP."""
         try:
-            import shap
             shap_path = os.path.join(MODELS_DIR, 'shap_explainer.joblib')
             if os.path.exists(shap_path):
                 explainer = joblib.load(shap_path)

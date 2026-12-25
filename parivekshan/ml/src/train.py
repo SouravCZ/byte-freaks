@@ -151,7 +151,7 @@ def train(csv_path=None):
 
     print(f"\nFeature matrix shape: {X.shape}")
     print(f"Feature columns: {feature_cols}")
-    print(f"\nTarget distribution:")
+    print("\nTarget distribution:")
     for cls, count in zip(*np.unique(y, return_counts=True)):
         print(f"  {TARGET_CLASSES[cls]}: {count} ({count/len(y)*100:.1f}%)")
 
@@ -280,7 +280,7 @@ def train(csv_path=None):
     with open(metrics_path, 'w') as f:
         json.dump(metrics, f, indent=2)
 
-    print(f"\n--- Artifacts Saved ---")
+    print("\n--- Artifacts Saved ---")
     print(f"Model:      {model_path}")
     print(f"Encoders:   {encoders_path}")
     print(f"Meta:       {meta_path}")

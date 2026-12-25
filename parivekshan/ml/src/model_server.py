@@ -7,7 +7,6 @@ Run: uvicorn model_server:app --host 0.0.0.0 --port 8001
 
 import os
 import sys
-import json
 import logging
 from typing import Optional
 from fastapi import FastAPI, HTTPException
