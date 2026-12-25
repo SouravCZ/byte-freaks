@@ -1,5 +1,5 @@
 import { Router } from 'express'
-import rateLimit from 'express-rate-limit'
+import { rateLimit } from 'express-rate-limit'
 import { query } from '../db.js'
 import { checkPassword, signToken } from '../middleware/auth.js'
 import { validateLogin } from '../middleware/validate.js'
