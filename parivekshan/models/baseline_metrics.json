@@ -1,0 +1,46 @@
+{
+  "dataset": "ml\\data\\output\\projects.csv",
+  "n_rows": 1500,
+  "n_train": 1200,
+  "n_test": 300,
+  "n_features": 29,
+  "split": "train_test_split(test_size=0.2, stratify=y, random_state=42)",
+  "cv": "StratifiedKFold(n_splits=5, shuffle=True, random_state=42)",
+  "models": [
+    {
+      "name": "majority_class",
+      "holdout_accuracy": 0.37333333333333335,
+      "holdout_f1_weighted": 0.20297734627831715,
+      "cv_accuracy_mean": 0.37333333333333335,
+      "cv_f1_weighted_mean": 0.20297734627831715,
+      "cv_accuracy_std": 0.0,
+      "cv_f1_weighted_std": 0.0
+    },
+    {
+      "name": "logistic_regression",
+      "holdout_accuracy": 0.88,
+      "holdout_f1_weighted": 0.8795778841041999,
+      "cv_f1_weighted_mean": 0.8837145842087836,
+      "cv_f1_weighted_std": 0.019114074996768187,
+      "cv_accuracy_mean": 0.884,
+      "cv_accuracy_std": 0.01902045682358278
+    },
+    {
+      "name": "generating_rule_proxy",
+      "holdout_accuracy": 0.8333333333333334,
+      "holdout_f1_weighted": 0.8332188618507711,
+      "cv_accuracy_mean": 0.8226666666666667,
+      "cv_f1_weighted_mean": 0.8230839857199421,
+      "cv_accuracy_std": 0.0,
+      "cv_f1_weighted_std": 0.0
+    },
+    {
+      "name": "xgb_active",
+      "holdout_accuracy": 0.86,
+      "holdout_f1_weighted": 0.8597308263936398,
+      "cv_accuracy_mean": 0.8786666666666667,
+      "cv_accuracy_std": 0.012754084313139336
+    }
+  ],
+  "note": "Logistic regression matches or exceeds XGBoost on this synthetic dataset: labels are a deterministic threshold function of a small linear combination of features (see label_audit.json). The generating_rule_proxy uses 1 - compensation_disbursed_pct as a noisy proxy for the hidden risk_factor."
+}
