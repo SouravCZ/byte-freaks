@@ -1,4 +1,8 @@
-export const DISTRICT_OFFICER_DISTRICT = 'Delhi'
+const DEFAULT_DISTRICT_OFFICER_DISTRICT = 'West Bengal'
+
+export const DISTRICT_OFFICER_DISTRICT =
+  (typeof import.meta !== 'undefined' && import.meta.env?.VITE_DISTRICT_OFFICER_DISTRICT)
+    || DEFAULT_DISTRICT_OFFICER_DISTRICT
 
 export function isDistrictOfficer(role) {
   return role === 'District Magistrate'
