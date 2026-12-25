@@ -1,62 +1,62 @@
 {
-  "model_version": "real_v2",
-  "accuracy": 0.856687898089172,
-  "precision_weighted": 0.8571647670130741,
-  "recall_weighted": 0.856687898089172,
-  "f1_weighted": 0.8563128467773735,
+  "model_version": "real_v1",
+  "accuracy": 0.86,
+  "precision_weighted": 0.8609880616462317,
+  "recall_weighted": 0.86,
+  "f1_weighted": 0.8597308263936398,
   "confusion_matrix": [
     [
       51,
+      5,
+      0,
+      0
+    ],
+    [
       7,
-      0,
-      0
-    ],
-    [
-      6,
-      87,
-      12,
+      83,
+      11,
       0
     ],
     [
       0,
-      6,
-      105,
-      6
+      5,
+      100,
+      7
     ],
     [
       0,
       0,
-      8,
-      26
+      7,
+      24
     ]
   ],
-  "baseline_accuracy": 0.37261146496815284,
-  "cv_mean": 0.8633361144461855,
-  "cv_std": 0.02382167843756303,
+  "baseline_accuracy": 0.37333333333333335,
+  "cv_mean": 0.8786666666666667,
+  "cv_std": 0.012754084313139336,
   "feature_importance": {
-    "compensation_gap_pct": 0.19011054933071136,
-    "rr_progress_percent": 0.1363392174243927,
-    "compensation_disbursed_pct": 0.1217409297823906,
-    "dispute_duration_days": 0.07333534210920334,
-    "pending_approvals_count": 0.061285749077796936,
-    "total_stage_duration": 0.04011610895395279,
-    "dispute_type_enc": 0.026855621486902237,
-    "compensation_disbursed_inr": 0.024690838530659676,
-    "stakeholder_responsiveness_score": 0.021535886451601982,
-    "duration_scrutiny_to_notification": 0.02125680260360241,
-    "documentation_int": 0.019291549921035767,
-    "duration_notification_to_declaration": 0.018147306516766548,
-    "compensation_assessed_inr": 0.01813049428164959,
-    "duration_award_to_compensation": 0.01793651469051838,
-    "duration_proposed_to_scrutiny": 0.01753813400864601,
-    "duration_declaration_to_award": 0.01651088520884514,
-    "status_enc": 0.01638936810195446,
-    "duration_possession_to_closed": 0.015546785667538643,
-    "avg_approval_turnaround_days": 0.014970612712204456,
-    "rr_required_int": 0.014095098711550236
+    "compensation_gap_pct": 0.19140799343585968,
+    "rr_progress_percent": 0.16522373259067535,
+    "compensation_disbursed_pct": 0.12784959375858307,
+    "dispute_duration_days": 0.06336073577404022,
+    "pending_approvals_count": 0.05770758539438248,
+    "total_stage_duration": 0.05041278153657913,
+    "compensation_disbursed_inr": 0.030803095549345016,
+    "documentation_int": 0.021143821999430656,
+    "duration_award_to_compensation": 0.020730774849653244,
+    "duration_proposed_to_scrutiny": 0.017547504976391792,
+    "duration_declaration_to_award": 0.01697898842394352,
+    "duration_scrutiny_to_notification": 0.016656816005706787,
+    "duration_possession_to_closed": 0.0160444937646389,
+    "stakeholder_responsiveness_score": 0.015922941267490387,
+    "duration_notification_to_declaration": 0.015582988038659096,
+    "affected_families": 0.015346108935773373,
+    "displaced_ratio": 0.013813688419759274,
+    "compensation_assessed_inr": 0.013739295303821564,
+    "duration_compensation_to_possession": 0.013192449696362019,
+    "displaced_families": 0.012752920389175415
   },
-  "n_train": 1252,
-  "n_test": 314,
+  "n_train": 1200,
+  "n_test": 300,
   "n_features": 29,
-  "training_date": "2026-09-09T14:16:10.527476"
+  "training_date": "2026-12-25T14:03:35.600372"
 }

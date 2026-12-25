@@ -18,7 +18,8 @@ __pycache__/
 !.env.example
 
 # Local data outputs / temp
-ml/data/output/
+ml/data/output/*
+!ml/data/output/projects.csv
 ml/data/raw/
 *.log
 
