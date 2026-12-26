@@ -78,7 +78,7 @@ psql -U postgres -h localhost -d parivekshan -c "GRANT CREATE ON SCHEMA public T
 
 Ensure `psql` is on your `PATH` (for example, `C:\Program Files\PostgreSQL\18\bin` on Windows) because `npm run bootstrap` invokes `psql` directly.
 
-Copy `backend/.env.example` to `backend/.env` and set `JWT_SECRET` plus the three demo account passwords (`ADMIN_PASSWORD`, `DISTRICT_MAGISTRATE_PASSWORD`, `VIEWER_PASSWORD`). `JWT_SECRET` is required for the backend to start; demo accounts without passwords are skipped by `seed:auth`.
+Copy `backend/.env.example` to `backend/.env` and set `JWT_SECRET` plus the three demo account passwords (`ADMIN_PASSWORD`, `DISTRICT_MAGISTRATE_PASSWORD`, `VIEWER_PASSWORD`). `JWT_SECRET` is required for the backend to start; demo accounts without passwords are skipped by `seed:auth`. Set `DISTRICT_OFFICER_DISTRICT` (and `VITE_DISTRICT_OFFICER_DISTRICT` in `frontend/.env`) to one of the seeded districts (`Delhi`, `Jammu and Kashmir`, `Meghalaya`) to see populated district-scoped data; the default `West Bengal` has no seeded projects.
 
 Then run the **single canonical bootstrap command** from `parivekshan/`:
 

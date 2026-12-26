@@ -79,7 +79,7 @@ router.get('/projects', requireAuth, ANY_AUTHENTICATED, async (req, res) => {
   }
   const scope = districtScopeSql(req.user, params.length + 1, 'b')
   params.push(...scope.params)
-  if (scope.clause) conditions.push(scope.clause.trim())
+  if (scope.clause) conditions.push(scope.clause.trim().replace(/^AND\s+/i, ''))
 
   const where = conditions.length ? `WHERE ${conditions.join(' AND ')}` : ''
   const text = `
