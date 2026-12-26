@@ -235,4 +235,11 @@ cd frontend && npm run lint && npm test && npm run build
 cd ml && ruff check . && python -m pytest -q && python ../scripts/verify_artifacts.py
 ```
 
-CI runs all three jobs on push and pull requests to `main` (`.github/workflows/ci.yml`).
+CI runs all four jobs (`backend`, `backend-integration` with `postgis/postgis:16-3.4`, `frontend`, and `ml`) on push and pull requests to `main` (`.github/workflows/ci.yml`).
+
+## Security & Dependency Audit Notes
+
+- **Backend (`npm audit --omit=dev`):** `0` runtime vulnerabilities.
+- **Frontend (`npm audit --omit=dev`):** `0` runtime vulnerabilities after upgrading `react-router-dom` from `6.x` to `7.x` (which resolved the 2 `react-router` runtime advisories: open redirect / constructor injection / ReDoS).
+- **Frontend dev-tooling (`npm audit`):** `8` remaining vulnerabilities (`3 moderate`, `2 high`, `3 critical`), all in dev/test-only packages (`@vitest/mocker`, `tinypool`, `vitest`, `esbuild`, `vite`, `vite-node`, `parse5`, `jsdom`) that are not bundled into production builds.
+- **Planned upgrade path (do not use `npm audit fix --force`):** upgrade `vite` (`5.x` -> `8.x`), `vitest` (`2.x` -> `5.x`), and `jsdom` (`25.x` -> `29.x`) together in a dedicated tooling PR with full Vitest/Vite config verification.
