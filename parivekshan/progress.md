@@ -74,3 +74,10 @@ Changelog for the Parivekshan AI hardening work. Each numbered item corresponds 
 
 18. `5027c14` `docs: rewrite README to match current auth, bootstrap, routes and gated retraining`
     - Updated architecture, setup, env vars, routes, auth/roles, gated retraining, model summary, limitations, and test commands to match the current app.
+
+20. `d42a848` `docs(frontend): replace fabricated portal stats with synthetic model facts`
+    - Removed invented real-world metrics (`32%` delay reduction, `94.8%` accuracy, `12,500+` projects, `₹1.8 Lakh Cr`, `42 districts`, corridor lengths) from `Portal.jsx`; replaced with committed synthetic model facts (`86.0%` holdout accuracy, `1,500` synthetic rows, `300` holdout rows, `29` features, `4` risk bands) and labeled dashboard/use-case visuals as illustrative.
+
+21. `d9d222b` `fix(ci): verify artifacts via parivekshan/scripts path` + `v1.0.0`
+    - Corrected the CI and README artifact-verification path to `../scripts/verify_artifacts.py` from `ml/`.
+    - Tagged `v1.0.0` after final verification: backend lint + 7 tests pass, frontend lint + 4 tests + build pass, ML ruff + 4 pytest tests + artifact verification pass.
