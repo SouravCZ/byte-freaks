@@ -10,6 +10,8 @@
     "seed:claude-synth": "node src/scripts/import-claude-synth.js",
     "seed:auth": "node src/scripts/seed-auth.js",
     "test": "node --test test/*.test.js",
+    "test:unit": "node --test test/api.test.js",
+    "test:integration": "node --test test/integration.test.js",
     "lint": "eslint src test"
   },
   "dependencies": {
