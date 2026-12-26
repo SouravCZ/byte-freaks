@@ -60,7 +60,14 @@ parivekshan/
 
 ## Database Setup
 
-Create the database and role once as a PostgreSQL superuser:
+The schema requires the `pgcrypto` and `postgis` extensions. The easiest way to get Postgres + PostGIS is Docker Compose from `parivekshan/`:
+
+```bash
+docker compose up -d
+docker compose exec db pg_isready -U parivekshan -d parivekshan
+```
+
+Alternatively, on a local PostgreSQL 14+ server with PostGIS installed, create the database and role once as a superuser:
 
 ```bash
 psql -U postgres -h localhost -c "CREATE DATABASE parivekshan;"
@@ -69,7 +76,9 @@ psql -U postgres -h localhost -c "GRANT ALL PRIVILEGES ON DATABASE parivekshan T
 psql -U postgres -h localhost -d parivekshan -c "GRANT CREATE ON SCHEMA public TO parivekshan;"
 ```
 
-Copy `backend/.env.example` to `backend/.env` and set `JWT_SECRET` plus the three demo account passwords (`ADMIN_PASSWORD`, `DISTRICT_MAGISTRATE_PASSWORD`, `VIEWER_PASSWORD`). `JWT_SECRET` is required for the backend to start.
+Ensure `psql` is on your `PATH` (for example, `C:\Program Files\PostgreSQL\18\bin` on Windows) because `npm run bootstrap` invokes `psql` directly.
+
+Copy `backend/.env.example` to `backend/.env` and set `JWT_SECRET` plus the three demo account passwords (`ADMIN_PASSWORD`, `DISTRICT_MAGISTRATE_PASSWORD`, `VIEWER_PASSWORD`). `JWT_SECRET` is required for the backend to start; demo accounts without passwords are skipped by `seed:auth`.
 
 Then run the **single canonical bootstrap command** from `parivekshan/`:
 
