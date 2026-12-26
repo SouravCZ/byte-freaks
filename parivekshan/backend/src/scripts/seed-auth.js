@@ -9,12 +9,15 @@ const DEMO = [
 ]
 
 async function main() {
+  const missing = DEMO.filter((acc) => !process.env[acc.env]).map((acc) => acc.env)
+  if (missing.length > 0) {
+    console.error(`Error: missing required environment variable(s) for seed:auth: ${missing.join(', ')}`)
+    console.error('Set them in backend/.env or your shell environment before running npm run seed:auth or npm run bootstrap.')
+    process.exit(1)
+  }
+
   for (const acc of DEMO) {
     const password = process.env[acc.env]
-    if (!password) {
-      console.error(`Skipping ${acc.email}: ${acc.env} not set`)
-      continue
-    }
     const hash = await bcrypt.hash(password, 10)
     await pool.query(
       `INSERT INTO users (name, designation, department, email, role, district, password_hash)
