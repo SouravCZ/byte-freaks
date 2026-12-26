@@ -22,32 +22,41 @@ const MARQUEE = [
 ]
 
 
+const MODEL_FACTS = {
+  holdoutAccuracy: '86.0%',
+  trainingRows: '1,500',
+  holdoutRows: '300',
+  features: '29',
+  riskBands: '4',
+  sourceNote: 'Synthetic model metrics — see docs/MODEL_CARD.md',
+}
+
 const CORRIDORS = [
   {
-    id: 'IP-712',
-    title: 'Bharatmala Pariyojana',
+    id: 'SAMPLE-A',
+    title: 'Surface corridor (illustrative)',
     band: 'Med Risk',
     bandCls: 'bg-amber-50 text-amber-600 border-amber-100',
-    desc: '5,940 km surface corridor. Slowing consent orders at two northern states and compensation gap widening near LWE zone.',
-    status: 'In Progress',
+    desc: 'Sample corridor showing slowing consent orders and a widening compensation gap.',
+    status: 'Illustrative example',
     statusDot: 'bg-emerald-500',
   },
   {
-    id: 'IP-908',
-    title: 'Dedicated Freight Corridor',
+    id: 'SAMPLE-B',
+    title: 'Freight corridor (illustrative)',
     band: 'High Risk',
     bandCls: 'bg-rose-50 text-rose-600 border-rose-100',
-    desc: '2,804 km network across six states. Revenue-land ROIs and forest parcel clearances running 14+ months behind statutory window.',
-    status: 'In Progress',
+    desc: 'Sample multi-state corridor with revenue-land ROIs and forest parcel clearances behind the statutory window.',
+    status: 'Illustrative example',
     statusDot: 'bg-rose-500',
   },
   {
-    id: 'IP-451',
-    title: 'LWE Integrated Road Projects',
+    id: 'SAMPLE-C',
+    title: 'Regional road corridor (illustrative)',
     band: 'Low Risk',
     bandCls: 'bg-emerald-50 text-emerald-600 border-emerald-100',
-    desc: '3,422 km of left-wing extremism road connectivity. Compensation disbursals on-pace; two pending award notifications.',
-    status: 'In Progress',
+    desc: 'Sample corridor with compensation disbursals on pace and pending award notifications.',
+    status: 'Illustrative example',
     statusDot: 'bg-emerald-500',
   },
 ]
@@ -73,50 +82,48 @@ const FEATURES = [
   { icon: 'layers', title: 'Consent & Compensation Ledger', desc: 'Per-parcel consent % and disbursal ledger, audit-ready and immutable.' },
 ]
 
-const FALLBACKS = {
-  impact: [
-    { value: '32%', unit: 'avg. acquisition delay reduction', note: 'modeled across pilot districts' },
-    { value: '42', unit: 'active districts', note: 'national rollout footprint' },
-    { value: '₹1.8 Lakh Cr', unit: 'tracked compensation pipeline', note: 'notifications–disbursal closed loop' },
-    { value: '94.8%', unit: 'model accuracy', note: 'weighted macro-F1 on hold-out' },
-  ],
-}
+const IMPACT_METRICS = [
+  { value: MODEL_FACTS.holdoutAccuracy, unit: 'holdout accuracy (synthetic)', note: `XGBoost on ${MODEL_FACTS.holdoutRows} stratified rows; see MODEL_CARD.md` },
+  { value: MODEL_FACTS.trainingRows, unit: 'synthetic rows', note: 'deterministic generator; not real acquisition records' },
+  { value: MODEL_FACTS.features, unit: 'engineered features', note: 'stage durations, compensation, dispute and approval signals' },
+  { value: MODEL_FACTS.riskBands, unit: 'risk bands', note: 'Low, Medium, High, Critical' },
+]
 
 const USE_CASES = [
   {
     chip: 'STATE-WIDE',
     chipCls: 'bg-[#0F2C59] text-[#bef264]',
     title: 'State-wide expansion programme',
-    metric: '220 acquisitions · 42 districts',
-    desc: 'Big-ticket tollway corridors across two budget cycles. Collectorates needed a single yardstick for risk, compensation, and consent.',
-    status: 'Monthly Review →',
+    metric: 'Illustrative workflow',
+    desc: 'Collectorates use one yardstick for risk, compensation, and consent across corridors.',
+    status: 'Monthly review →',
     statusCls: 'text-emerald-700',
   },
   {
     chip: 'DISTRICT',
     chipCls: 'bg-rose-50 text-rose-700',
     title: 'High-risk flagged district',
-    metric: 'Priority-1 · DFC corridor',
-    desc: 'A district with 23 stalled awards and means-of-navigation disputes. Daily ingestion surfaced the five parcels stalling the trail.',
-    status: 'Resolved in 60 days →',
+    metric: 'Illustrative workflow',
+    desc: 'Stage-level delays and disputes are surfaced for district review and escalation.',
+    status: 'Escalation queue →',
     statusCls: 'text-emerald-700',
   },
   {
     chip: 'CORRIDOR',
     chipCls: 'bg-sky-50 text-sky-700',
     title: 'Greenfield freight corridor',
-    metric: '2,804 km network · 6 states',
-    desc: 'Multi-state statutory notifications and consent orders tracked across 42 districts from first notice to possession.',
-    status: 'Quarterly Review →',
+    metric: 'Illustrative workflow',
+    desc: 'Statutory notifications and consent orders are tracked from first notice to possession.',
+    status: 'Quarterly review →',
     statusCls: 'text-emerald-700',
   },
   {
     chip: 'LOCAL',
     chipCls: 'bg-amber-50 text-amber-700',
     title: 'Single-district urban bypass',
-    metric: '26 km spur · 1 district',
-    desc: 'A narrow urban acquisition with contested parcels. Compensation ledger resolved the roadblock before the award date.',
-    status: 'Completed →',
+    metric: 'Illustrative workflow',
+    desc: 'Compensation ledger entries help isolate contested parcels before the award date.',
+    status: 'Closeout →',
     statusCls: 'text-emerald-700',
   },
 ]
@@ -128,7 +135,7 @@ const FAQS = [
   },
   {
     q: 'How does the risk model stay honest as projects change?',
-    a: 'Every week, delayed-stage, paid, and re-notified projects are re-validated against statutory windows. Accuracy is recomputed on hold-out data as the ingestion corpus grows — the model, not the dashboard, is re-tuned.',
+    a: 'Retraining is gated: a candidate is trained into a separate directory, compared with the active model on a fixed holdout, and promoted only when it clears accuracy and regression thresholds. Every attempt is logged.',
   },
   {
     q: 'What does a "Med risk" band actually mean on the ground?',
@@ -140,7 +147,7 @@ const FAQS = [
   },
   {
     q: 'How long does onboarding take?',
-    a: 'A typical district goes live in under three weeks: two ingestion calls, one data mapping, and a workshop for the collectorate desk. Corridor-level roll-outs follow state-by-state.',
+    a: 'Onboarding depends on data readiness: connect existing RoR, e-Bhulekh, and MIS exports, map fields to the canonical schema, and review the collectorate workflow before going live.',
   },
 ]
 
@@ -439,10 +446,10 @@ function Hero() {
 
             <div className="mt-2 grid grid-cols-2 gap-4 border-t border-white/10 pt-8 sm:grid-cols-4">
               {[
-                ['32%', 'avg. delay reduction'],
-                ['42', 'active districts'],
-                ['12,500+', 'projects monitored'],
-                ['94.8%', 'model accuracy'],
+                [MODEL_FACTS.holdoutAccuracy, 'holdout accuracy (synthetic)'],
+                [MODEL_FACTS.trainingRows, 'synthetic rows'],
+                [MODEL_FACTS.features, 'engineered features'],
+                [MODEL_FACTS.riskBands, 'risk bands'],
               ].map(([v, label]) => (
                 <div key={label}>
                   <p className="text-2xl font-extrabold tracking-[-0.02em] text-white sm:text-3xl">{v}</p>
@@ -450,6 +457,7 @@ function Hero() {
                 </div>
               ))}
             </div>
+            <p className="text-[11px] text-white/40">{MODEL_FACTS.sourceNote}</p>
           </div>
 
           <div className="relative hidden h-full min-h-[320px] lg:block">
@@ -463,8 +471,8 @@ function Hero() {
               />
             </div>
             <div className="absolute bottom-6 right-6 z-20 rounded-2xl border border-white/10 bg-white/10 px-5 py-3 backdrop-blur-md">
-              <p className="text-[10px] font-semibold uppercase tracking-[0.14em] text-[#bef264]">Live Monitoring</p>
-              <p className="mt-0.5 text-xs font-medium text-white/80">12,500+ projects tracked</p>
+              <p className="text-[10px] font-semibold uppercase tracking-[0.14em] text-[#bef264]">Dashboard preview</p>
+              <p className="mt-0.5 text-xs font-medium text-white/80">Illustrative sample view</p>
             </div>
           </div>
         </div>
@@ -505,7 +513,7 @@ function Context() {
         <div className="mx-auto max-w-3xl text-center">
           <SectionPill>Context & Problem</SectionPill>
           <h2 className="mt-6 text-balance text-3xl font-extrabold leading-[1.12] tracking-[-0.02em] text-[#0F2C59] sm:text-4xl lg:text-[44px]">
-            ₹18.06 Lakh Crore of infrastructure sits in land-related limbo.
+            Land acquisition delays stall public infrastructure — and collectorates see them too late.
           </h2>
           <p className="mt-5 text-balance text-[15px] leading-[1.75] text-[#0F2C59]/60">
             Land acquisition is the quiet bottleneck on almost every national corridor. Notifications stall, consent rounds
@@ -516,17 +524,17 @@ function Context() {
         <div className="mt-12 grid gap-5 lg:grid-cols-3">
           <div className="relative overflow-hidden rounded-3xl bg-[#111625] p-8 text-white lg:row-span-2">
             <div className="absolute -right-10 -top-10 h-40 w-40 rounded-full bg-[#bef264]/10 blur-3xl" />
-            <p className="relative text-[11px] font-semibold uppercase tracking-[0.14em] text-[#bef264]">Stuck capital</p>
-            <p className="relative mt-4 text-5xl font-extrabold tracking-[-0.03em] sm:text-6xl">₹1.8 Lakh Cr</p>
+            <p className="relative text-[11px] font-semibold uppercase tracking-[0.14em] text-[#bef264]">Synthetic dataset</p>
+            <p className="relative mt-4 text-5xl font-extrabold tracking-[-0.03em] sm:text-6xl">{MODEL_FACTS.trainingRows}</p>
             <p className="relative mt-4 text-sm leading-[1.7] text-white/55">
-              of national investment is currently stuck in acquisition and approval backlogs — enough to fund a new DFI round
-              every quarter.
+              generated rows train and evaluate the risk model. These are synthetic records, not real acquisition filings;
+              no real-world validation has been performed yet.
             </p>
             <div className="relative mt-8 space-y-4 border-t border-white/10 pt-6">
               {[
-                ['12,500+', 'projects in pipeline'],
-                ['38', 'districts flagged high-risk'],
-                ['2–4 yrs', 'typical notification slippage'],
+                [MODEL_FACTS.holdoutRows, 'stratified holdout rows'],
+                [MODEL_FACTS.features, 'engineered features'],
+                [MODEL_FACTS.riskBands, 'risk bands'],
               ].map(([v, l]) => (
                 <div key={l} className="flex items-baseline justify-between gap-4">
                   <span className="text-lg font-extrabold text-white">{v}</span>
@@ -657,6 +665,9 @@ function DashboardPreview() {
               <span className="ml-3 rounded-md bg-white/5 px-3 py-1 font-mono text-[10px] uppercase tracking-[0.12em] text-white/50">
                 Parivekshan AI · Overview
               </span>
+              <span className="ml-auto rounded-md border border-white/10 px-2 py-1 text-[9px] font-bold uppercase tracking-[0.08em] text-[#bef264]">
+                Illustrative sample figures
+              </span>
             </div>
 
             <div className="aspect-[16/9] bg-[#0F2C59] p-4 sm:p-6">
@@ -693,7 +704,7 @@ function DashboardPreview() {
                   <div className="flex-1 rounded-xl bg-[#122d5c] p-3">
                     <div className="flex items-center justify-between">
                       <span className="text-[9px] font-semibold uppercase tracking-[0.08em] text-white/45">Compensation pipeline</span>
-                      <span className="text-[9px] font-bold uppercase tracking-[0.08em] text-[#bef264]">₹1.8 Lakh Cr</span>
+                      <span className="text-[9px] font-bold uppercase tracking-[0.08em] text-[#bef264]">Sample pipeline</span>
                     </div>
                     <div className="mt-3 flex h-12 items-end gap-1.5">
                       {[35, 50, 42, 66, 54, 78, 62, 88, 72, 95, 80, 70].map((h, i) => (
@@ -706,15 +717,15 @@ function DashboardPreview() {
                 <div className="col-span-2 flex-col gap-3 hidden sm:flex">
                   <div className="flex-1 rounded-xl bg-[#F59E0B]/15 p-3">
                     <div className="h-1.5 w-2/3 rounded bg-[#F59E0B]/60" />
-                    <div className="mt-3 text-[9px] font-bold uppercase tracking-[0.08em] text-[#F59E0B]">28 alerts</div>
+                    <div className="mt-3 text-[9px] font-bold uppercase tracking-[0.08em] text-[#F59E0B]">Sample alerts</div>
                   </div>
                   <div className="flex-1 rounded-xl bg-[#EF4444]/15 p-3">
                     <div className="h-1.5 w-2/3 rounded bg-[#EF4444]/60" />
-                    <div className="mt-3 text-[9px] font-bold uppercase tracking-[0.08em] text-[#EF4444]">7 critical</div>
+                    <div className="mt-3 text-[9px] font-bold uppercase tracking-[0.08em] text-[#EF4444]">Sample critical</div>
                   </div>
                   <div className="flex-1 rounded-xl bg-[#10B981]/15 p-3">
                     <div className="h-1.5 w-2/3 rounded bg-[#10B981]/60" />
-                    <div className="mt-3 text-[9px] font-bold uppercase tracking-[0.08em] text-[#10B981]">61 on-track</div>
+                    <div className="mt-3 text-[9px] font-bold uppercase tracking-[0.08em] text-[#10B981]">Sample on-track</div>
                   </div>
                 </div>
               </div>
@@ -722,7 +733,7 @@ function DashboardPreview() {
 
             <div className="flex flex-wrap items-center justify-between gap-3 border-t border-white/10 px-5 py-4">
               <div className="text-[11px] font-semibold uppercase tracking-[0.08em] text-white/70">
-                42 districts
+                Illustrative dashboard layout
               </div>
             </div>
           </div>
@@ -739,12 +750,15 @@ function ImpactMetrics() {
         <div className="mx-auto max-w-3xl text-center">
           <SectionPill>Impact</SectionPill>
           <h2 className="mt-6 text-balance text-3xl font-extrabold leading-[1.12] tracking-[-0.02em] text-[#0F2C59] sm:text-4xl lg:text-[44px]">
-            Measured the only way collectors trust.
+            Model facts, straight from the pipeline.
           </h2>
+          <p className="mt-4 text-sm text-[#0F2C59]/55">
+            These figures describe the committed synthetic model and holdout split, not a deployed real-world impact evaluation.
+          </p>
         </div>
 
         <div className="mt-14 grid grid-cols-2 gap-5 lg:grid-cols-4">
-          {FALLBACKS.impact.map((s) => (
+          {IMPACT_METRICS.map((s) => (
             <div key={s.unit} className="rounded-3xl border border-[#0F2C59]/10 bg-white p-7">
               <p className="text-3xl font-extrabold tracking-[-0.02em] text-[#0F2C59] sm:text-4xl">{s.value}</p>
               <p className="mt-2 text-[11px] font-bold uppercase tracking-[0.1em] text-[#0F2C59]/60">{s.unit}</p>
@@ -769,8 +783,8 @@ function UseCases() {
             </h2>
           </div>
           <p className="text-balance text-[15px] leading-[1.75] text-[#0F2C59]/60">
-            Four deployments, one platform. Parivekshan AI scales from a 2,804 km multi-state network down to a 26 km urban
-            spur without changing the collectorate&apos;s daily workflow.
+            Illustrative workflows, one platform. The same risk-scoring pipeline can be applied from multi-state corridors
+            down to a single urban acquisition without changing the collectorate&apos;s daily workflow.
           </p>
         </div>
 
