@@ -2,6 +2,7 @@ import { execFileSync } from 'node:child_process'
 import { readFileSync, existsSync } from 'node:fs'
 import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
+import { applyDemoProjects } from './seed-projects.mjs'
 
 const ROOT = dirname(dirname(fileURLToPath(import.meta.url)))
 const ENV_PATH = join(ROOT, 'backend', '.env')
@@ -41,6 +42,8 @@ for (const rel of SQL_FILES) {
   console.log(`Applying ${rel}`)
   execFileSync('psql', [...args, '-f', file], { env, stdio: 'inherit' })
 }
+
+applyDemoProjects({ env, args, root: ROOT })
 
 console.log('Seeding auth demo accounts (requires demo passwords in backend/.env)')
 execFileSync('npm', ['run', 'seed:auth'], {

@@ -28,7 +28,7 @@ const MODEL_FACTS = {
   holdoutRows: '300',
   features: '29',
   riskBands: '4',
-  sourceNote: 'Synthetic model metrics — see docs/MODEL_CARD.md',
+  sourceNote: 'Synthetic model metrics — see docs/MODEL_CARD.md and docs/DATA.md',
 }
 
 const CORRIDORS = [
@@ -288,6 +288,11 @@ export default function Portal() {
     <div className="portal-landing min-h-screen bg-brandCream font-inter text-[#0F2C59] antialiased">
       <Header scrolled={scrolled} mobileOpen={mobileOpen} setMobileOpen={setMobileOpen} onPrint={() => window.print()} />
 
+      <div className="portico-no-print relative z-[2] border-b border-[#bef264]/25 bg-[#111625] px-4 py-2 text-center text-[11px] text-white/70">
+        <span className="font-semibold uppercase tracking-[0.08em] text-[#bef264]">Demo data notice:</span>{' '}
+        66 synthetic projects across Delhi, Jammu and Kashmir, and Meghalaya; all metrics and predictions are illustrative, not real land-acquisition records. See docs/DATA.md.
+      </div>
+
       <main className="relative z-[1]">
         <Hero />
         <Marquee />
@@ -424,8 +429,9 @@ function Hero() {
             </h1>
 
             <p className="max-w-xl text-balance text-[15px] leading-[1.7] text-white/70 sm:text-base">
-              Parivekshan AI maps four decades of land acquisition, payment, and notification filings into decision-ready briefs
-              for District Collectors and infrastructure ministries — before delays become defaults.
+              Parivekshan AI demonstrates how land acquisition, payment, and notification workflows can be turned into decision-ready
+              briefs for District Collectors and infrastructure ministries — before delays become defaults. This demo runs on 66
+              synthetic projects across 16 districts in Delhi, Jammu and Kashmir, and Meghalaya.
             </p>
 
             <div className="flex flex-wrap items-center gap-3">
@@ -648,7 +654,7 @@ function DashboardPreview() {
             One pane across the national network.
           </h2>
           <p className="mt-5 text-balance text-[15px] leading-[1.75] text-[#0F2C59]/60">
-            The acquisition command center — live across every active corridor and district.
+            An illustrative acquisition command center over 16 synthetic districts in 3 states (Delhi, Jammu and Kashmir, Meghalaya).
           </p>
         </div>
 
@@ -872,8 +878,8 @@ function Contact({ submitDemo, demoSent }) {
               Request a national demo.
             </h2>
             <p className="mt-5 max-w-md text-balance text-[15px] leading-[1.75] text-[#0F2C59]/60">
-              Tell us which corridors, which districts, and how you would like to see it run. We bring a live national
-              baseline — not a slide deck.
+              Tell us which corridors, which districts, and how you would like to see it run. We walk through an interactive
+              demo on 66 synthetic sample projects — not a slide deck.
             </p>
 
             <div className="mt-10 space-y-5">

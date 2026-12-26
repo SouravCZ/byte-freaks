@@ -4,6 +4,8 @@
 
 Predictive Land Acquisition Delay Monitoring platform. AI-powered decision support for District Collectorates and national infrastructure authorities.
 
+> **Demo data:** All 66 project records and all ML metrics in this repository are **synthetic**. The project names, coordinates, compensation figures, risk scores, alerts, and predictions are illustrative sample data, not real land-acquisition records or validated risk assessments. See [docs/DATA.md](docs/DATA.md) for exact provenance, the state/district distribution, and how ML feature vectors are built.
+
 ## Architecture
 
 ```
@@ -31,9 +33,11 @@ parivekshan/
 │   ├── schema.sql                 # core tables (blocks, projects, risk_drivers,
 │   │                              # risk_history, alerts, users)
 │   ├── ml_schema.sql              # ML-related tables
-│   ├── seed.sql                   # demo seed data
+│   ├── seed.sql                   # minimal fallback: 16 blocks + 4 legacy users (0 projects)
 │   └── migrations/002_auth.sql    # adds password_hash / district to users
 ├── scripts/bootstrap.mjs          # canonical bootstrap runner
+├── scripts/seed-projects.mjs      # deterministic loader for the 66 demo projects
+├── docs/DATA.md                   # data provenance, distribution, real vs synthetic
 ├── docs/MODEL_CARD.md             # model card backed by executed-script metrics
 └── ml/                            # Python ML pipeline
     ├── src/
@@ -86,7 +90,7 @@ Then run the **single canonical bootstrap command** from `parivekshan/`:
 npm run bootstrap
 ```
 
-This applies `database/schema.sql`, `database/ml_schema.sql`, `database/seed.sql`, `database/migrations/002_auth.sql`, and runs `npm run seed:auth` (bcrypt-hashed demo accounts seeded from `backend/.env`).
+This applies `database/schema.sql`, `database/ml_schema.sql`, `database/seed.sql`, `database/migrations/002_auth.sql`, loads the `66` deterministic synthetic demo projects via `scripts/seed-projects.mjs` from `frontend/public/west_bengal_projects.csv` (22 each in Delhi, Jammu and Kashmir, and Meghalaya across 16 districts; see [docs/DATA.md](docs/DATA.md)), and runs `npm run seed:auth` (bcrypt-hashed demo accounts seeded from `backend/.env`).
 
 The synthetic CSV generator and training path below are **dev-only** for reproducing committed ML artifacts, not the application's data bootstrap.
 
@@ -213,7 +217,7 @@ Active artifact: `models/xgb_risk_synthetic_v2.joblib` (XGBoost multi-class clas
 
 Trained on 1500 synthetic rows (1200 train / 300 stratified holdout, `random_state=42`): holdout accuracy `0.86`, weighted F1 `0.8597`, 5-fold stratified CV accuracy `0.8787 ± 0.0128`. Labels are a deterministic function of the generating formula; logistic regression outperforms XGBoost on this synthetic data (holdout accuracy `0.8800`, CV `0.8840`).
 
-Full per-class metrics, confusion matrix, SHAP top features, baselines, and limitations are in [docs/MODEL_CARD.md](docs/MODEL_CARD.md). **The model is not validated on real-world delay data**; the 66 West Bengal projects use heuristic feature mapping and their scores are illustrative only.
+Full per-class metrics, confusion matrix, SHAP top features, baselines, and limitations are in [docs/MODEL_CARD.md](docs/MODEL_CARD.md). **The model is not validated on real-world delay data**; the 66 demo projects (Delhi, Jammu and Kashmir, Meghalaya) use heuristic feature mapping and their scores are illustrative only. See [docs/DATA.md](docs/DATA.md).
 
 ## Tests and Lint
 
