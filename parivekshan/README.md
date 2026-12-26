@@ -194,6 +194,8 @@ python retrain_pipeline.py          # gated candidate-dir retrain
 python scheduler.py                 # disabled by default (opt-in only)
 ```
 
+`ml/requirements.txt` includes `psycopg2-binary`. After `pip install -r requirements.txt`, `python train.py` also records a row in the `model_registry` table (creating it if needed) using the `PG*` settings in `backend/.env`. If `psycopg2` is not installed, PostgreSQL is unreachable, or `SKIP_DB_REGISTRY=1` is set, training prints an explicit `Database update skipped: ...` message and still writes all model artifacts locally.
+
 Retraining is **gated**: `retrain_pipeline.py` trains into `models/candidate/`, evaluates the candidate and active model on the same fixed holdout, and promotes only when `RETRAIN_MIN_ACCURACY` (default `0.0`), `RETRAIN_MIN_IMPROVEMENT` (default `0.01`), and `RETRAIN_MAX_REGRESSION` (default `0.01`) are satisfied. Every attempt is appended to `models/retrain_log.jsonl`; the replaced active artifacts are archived under `models/archive/`. `scheduler.py` does nothing unless invoked with `--enabled` and both `ENABLE_SCHEDULER=true` and `ENABLE_RETRAIN=true`.
 
 ## Model Summary

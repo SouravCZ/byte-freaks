@@ -296,9 +296,17 @@ def train(csv_path=None):
 
 
 def _update_model_registry(metrics):
-    """Update model_registry table in PostgreSQL via psycopg2."""
+    """Update model_registry table in PostgreSQL via psycopg2 (optional)."""
+    if os.getenv('SKIP_DB_REGISTRY') == '1':
+        print('Database update skipped: SKIP_DB_REGISTRY=1; model artifacts were still written.')
+        return
     try:
         import psycopg2
+    except ImportError:
+        print('Database update skipped: psycopg2 is not installed (run "pip install -r ml/requirements.txt" '
+              'to enable model_registry updates, or set SKIP_DB_REGISTRY=1); model artifacts were still written.')
+        return
+    try:
         from dotenv import load_dotenv
         load_dotenv(os.path.join(ML_DIR, '..', 'backend', '.env'))
 
@@ -347,7 +355,7 @@ def _update_model_registry(metrics):
         conn.close()
         print("Model registry updated in database.")
     except Exception as e:
-        print(f"Database update skipped: {e}")
+        print(f"Database update skipped: PostgreSQL unavailable ({e}); model artifacts were still written.")
 
 
 if __name__ == '__main__':
