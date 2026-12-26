@@ -152,7 +152,7 @@ export default function MLProjects() {
               ML Dashboard
             </Link>
             <span className="h-5 w-px bg-white/15"></span>
-            <h1 className="text-base font-semibold text-white tracking-tight">ML risk predictions · West Bengal</h1>
+            <h1 className="text-base font-semibold text-white tracking-tight">ML risk predictions · Synthetic Demo (66 projects)</h1>
           </div>
           <span className="text-[12px] font-mono text-white/50">{results.length} predictions</span>
         </div>
@@ -175,7 +175,7 @@ export default function MLProjects() {
               <EmptyState
                 icon="model_training"
                 title="Predictions loading"
-                message="The ML server is scoring the West Bengal project dataset. Results appear here within a few seconds — or verify the model server is running on port 8000."
+                message="The ML server is scoring the 66 synthetic demo projects (Delhi, Jammu and Kashmir, Meghalaya). Results appear here within a few seconds — or verify the model server is running on port 8001."
               />
             </div>
           )}

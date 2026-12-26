@@ -1,6 +1,6 @@
 """
 Synthetic dataset generator for Freebuff delay-risk model.
-Generates 1500 land acquisition projects with realistic features and risk labels.
+Generates 1500 synthetic land acquisition projects with heuristic features and deterministic risk labels.
 Output: data/output/projects.csv
 """
 

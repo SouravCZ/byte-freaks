@@ -23,7 +23,7 @@ const PAGE_META = {
   },
   '/ml-projects': {
     title: 'ML Risk Projects — Parivekshan AI',
-    description: 'West Bengal land acquisition projects with XGBoost-predicted delay risk categories, district breakdowns, and SHAP-driven risk drivers.',
+    description: 'Synthetic demo land acquisition projects (Delhi, Jammu and Kashmir, Meghalaya) with XGBoost-predicted delay risk categories, district breakdowns, and SHAP-driven risk drivers.',
   },
   '/analytics': {
     title: 'ML Risk Prediction Dashboard — Parivekshan AI',
