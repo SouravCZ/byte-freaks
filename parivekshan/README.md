@@ -214,7 +214,7 @@ cd backend && npm run lint && npm test
 cd frontend && npm run lint && npm test && npm run build
 
 # ML
-cd ml && ruff check . && python -m pytest -q && python scripts/verify_artifacts.py
+cd ml && ruff check . && python -m pytest -q && python ../scripts/verify_artifacts.py
 ```
 
 CI runs all three jobs on push and pull requests to `main` (`.github/workflows/ci.yml`).
