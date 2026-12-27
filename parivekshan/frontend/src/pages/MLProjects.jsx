@@ -102,7 +102,7 @@ export default function MLProjects() {
       setLoading(true)
       setError(null)
       try {
-        const res = await fetch('/west_bengal_projects.csv')
+        const res = await fetch('/demo_projects.csv')
         const text = await res.text()
         const data = parseCSV(text)
         setTotal(data.length)

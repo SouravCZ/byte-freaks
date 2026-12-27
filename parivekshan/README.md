@@ -93,7 +93,7 @@ Then run the **single canonical bootstrap command** from `parivekshan/`:
 npm run bootstrap
 ```
 
-This applies `database/schema.sql`, `database/ml_schema.sql`, `database/seed.sql`, `database/migrations/002_auth.sql`, loads the `66` deterministic synthetic demo projects via `scripts/seed-projects.mjs` from `frontend/public/west_bengal_projects.csv` (22 each in Delhi, Jammu and Kashmir, and Meghalaya across 16 districts; see [docs/DATA.md](docs/DATA.md)), and runs `npm run seed:auth` (bcrypt-hashed demo accounts seeded from `backend/.env`).
+This applies `database/schema.sql`, `database/ml_schema.sql`, `database/seed.sql`, and `database/migrations/002_auth.sql` through `005_blocks_view.sql`, loads the `66` deterministic synthetic demo projects via `scripts/seed-projects.mjs` from `frontend/public/demo_projects.csv` (22 each in Delhi, Jammu and Kashmir, and Meghalaya across 16 districts; see [docs/DATA.md](docs/DATA.md)), and runs `npm run seed:auth` (bcrypt-hashed demo accounts seeded from `backend/.env`).
 
 The synthetic CSV generator and training path below are **dev-only** for reproducing committed ML artifacts, not the application's data bootstrap.
 

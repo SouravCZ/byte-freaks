@@ -176,8 +176,8 @@ export function buildProjectSeedSql(csvPath) {
 }
 
 export function applyDemoProjects({ env, args, root }) {
-  const csvPath = join(root, 'frontend', 'public', 'west_bengal_projects.csv')
+  const csvPath = join(root, 'frontend', 'public', 'demo_projects.csv')
   const sql = buildProjectSeedSql(csvPath)
-  console.log('Applying demo project seed (66 synthetic projects from frontend/public/west_bengal_projects.csv)')
+  console.log('Applying demo project seed (66 synthetic projects from frontend/public/demo_projects.csv)')
   execFileSync('psql', [...args, '-q'], { env, input: sql, stdio: ['pipe', 'inherit', 'inherit'] })
 }

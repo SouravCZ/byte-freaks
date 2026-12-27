@@ -8,9 +8,9 @@ This document states exactly what data is real, what is synthetic, where each da
 
 ## The 66 demo projects
 
-- Source file: `frontend/public/west_bengal_projects.csv` (also copied to `frontend/dist/west_bengal_projects.csv`). **The filename is misleading**: the file contains **66** projects across **Delhi**, **Jammu and Kashmir**, and **Meghalaya**, not West Bengal.
+- Source file: `frontend/public/demo_projects.csv` (renamed from `west_bengal_projects.csv`; also copied to `frontend/dist/demo_projects.csv` on build). It contains **66** synthetic projects across **Delhi**, **Jammu and Kashmir**, and **Meghalaya**.
 - Historical source: `new_states_mock_data.csv` (generated externally as mock data, previously in `~/Downloads`), imported by `backend/src/scripts/import-claude-synth.js` and merged into the frontend CSV in commit `3364628` (`Update model metrics and retrain pipeline with new data`). The committed CSV and the Downloads CSV have identical content apart from line endings.
-- Current bootstrap source of truth: `scripts/seed-projects.mjs`, called by `scripts/bootstrap.mjs` (`npm run bootstrap` from `parivekshan/`). It reads `frontend/public/west_bengal_projects.csv` and deterministically inserts `16` blocks, `66` projects, `198` risk-driver rows (`3` per project), `792` risk-history snapshots (`12` per project), and `5` alerts for the highest-risk projects.
+- Current bootstrap source of truth: `scripts/seed-projects.mjs`, called by `scripts/bootstrap.mjs` (`npm run bootstrap` from `parivekshan/`). It reads `frontend/public/demo_projects.csv` and deterministically inserts `16` blocks, `66` projects, `198` risk-driver rows (`3` per project), `792` risk-history snapshots (`12` per project), and `5` alerts for the highest-risk projects.
 - Project IDs: `PA-6001` through `PA-6066`. All `66` rows have non-empty `latitude` and `longitude`; all `66` coordinate pairs are distinct.
 - `database/seed.sql` is only a minimal static fallback: it inserts `16` blocks and **0 projects** (the `4` legacy user rows `collector`, `adm`, `bdo`, `lao` were removed and `database/migrations/004_disable_legacy_users.sql` disables any existing legacy rows). Canonical loading is `scripts/seed-projects.mjs`.
 
@@ -47,7 +47,7 @@ FROM blocks b JOIN projects p ON p.block_id = b.id
 GROUP BY 1, 2 ORDER BY 1, 2;
 ```
 
-**Schema quirk:** in `database/schema.sql`, `blocks.name` holds the **district** and `blocks.district` holds the **state**. `backend/src/routes/ml.js` aliases `b.name as state`, so the `state` field passed to `/api/ml/batch-predict` is actually the district name.
+**Schema quirk & normalized view:** in `database/schema.sql`, `blocks.name` holds the **district** and `blocks.district` holds the **state**. An in-place column rename on `blocks` is too risky because `districtScopeSql`, `api.js`, `seed.sql`, `seed-projects.mjs`, and existing unit/integration/frontend contracts depend on `blocks.district` holding the scoping value. Instead, `database/migrations/005_blocks_view.sql` provides a documented SQL view `blocks_normalized (id, district, state, mouza_count, risk_score, created_at)` for unambiguous queries.
 
 ### How project fields are derived
 
@@ -72,7 +72,7 @@ GROUP BY 1, 2 ORDER BY 1, 2;
 
 1. **Direct API** `POST /api/ml/predict` and `POST /api/ml/simulate` (`backend/src/routes/ml.js`): authenticated proxy to the ML server; `validateProjectFeatures` enforces enum values (`project_type`, `status`, `dispute_type`) and numeric ranges (returning `400` on violations), and the ML server's Pydantic `ProjectFeatures` schema enforces the same ranges and enums (`422` on violations).
 2. **Backend batch scoring** `POST /api/ml/batch-predict` (`backend/src/routes/ml.js`, admin only): reads `projects` joined to `blocks` and maps only the DB columns that actually exist (`project_type`, `status`, `b.district` as `state`, `mouzas_affected` as `affected_families`, and `rr_required = project_type === 'Resettlement' ? 1 : 0`) without reading `projects.risk_score`. Any feature without a DB column (all 7 stage durations, `area_acquired_hectares`, `dispute_duration_days`, `pending_approvals_count`, `avg_approval_turnaround_days`, `stakeholder_responsiveness_score`, `compensation_assessed_inr`, `compensation_disbursed_inr`, `compensation_disbursed_pct`, `displaced_families`, `rr_progress_percent`, `cohort_benchmark_days`, `legal_dispute_flag`, `documentation_complete`, and `dispute_type='none'`) is imputed from the training-set medians in `models/feature_meta.json` (`feature_medians`), and the response records `imputed_features`. Predictions are written to `projects.ml_risk_score`, `projects.ml_risk_category`, and `projects.ml_scored_at` (plus `risk_drivers`), leaving the seeded `projects.risk_score` untouched.
-3. **Frontend `/ml-projects` page** (`frontend/src/pages/MLProjects.jsx`): fetches `frontend/public/west_bengal_projects.csv` and maps CSV columns to 28 ML features via `projectToMLPayload` (mapping CSV `status` and `project_type` to the trained vocabulary, with per-stage duration defaults 25/55/75/60/65/55/50), then POSTs through the authenticated backend proxy `/api/ml/predict` (`apiFetch`) rather than calling the ML server directly.
+3. **Frontend `/ml-projects` page** (`frontend/src/pages/MLProjects.jsx`): fetches `frontend/public/demo_projects.csv` and maps CSV columns to 28 ML features via `projectToMLPayload` (mapping CSV `status` and `project_type` to the trained vocabulary, with per-stage duration defaults 25/55/75/60/65/55/50), then POSTs through the authenticated backend proxy `/api/ml/predict` (`apiFetch`) rather than calling the ML server directly.
 
 ## Real vs synthetic
 
