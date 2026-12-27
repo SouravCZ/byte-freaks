@@ -1,21 +1,21 @@
 {
   "per_class": {
     "Low": {
-      "precision": 0.8793103448275862,
-      "recall": 0.9107142857142857,
-      "f1_score": 0.8947368421052632,
+      "precision": 0.8771929824561403,
+      "recall": 0.8928571428571429,
+      "f1_score": 0.8849557522123894,
       "support": 56
     },
     "Medium": {
-      "precision": 0.8924731182795699,
-      "recall": 0.8217821782178217,
-      "f1_score": 0.8556701030927835,
+      "precision": 0.8842105263157894,
+      "recall": 0.8316831683168316,
+      "f1_score": 0.8571428571428571,
       "support": 101
     },
     "High": {
-      "precision": 0.847457627118644,
+      "precision": 0.8547008547008547,
       "recall": 0.8928571428571429,
-      "f1_score": 0.8695652173913043,
+      "f1_score": 0.8733624454148472,
       "support": 112
     },
     "Critical": {
@@ -27,15 +27,15 @@
   },
   "confusion_matrix": [
     [
-      51,
-      5,
+      50,
+      6,
       0,
       0
     ],
     [
       7,
-      83,
-      11,
+      84,
+      10,
       0
     ],
     [
@@ -54,43 +54,43 @@
   "shap_top_features": [
     {
       "feature": "rr_progress_percent",
-      "mean_abs_shap": 1.0712376832962036
+      "mean_abs_shap": 1.057511568069458
     },
     {
       "feature": "dispute_duration_days",
-      "mean_abs_shap": 0.6526044607162476
+      "mean_abs_shap": 0.6577575206756592
     },
     {
       "feature": "compensation_disbursed_pct",
-      "mean_abs_shap": 0.6082922220230103
+      "mean_abs_shap": 0.5930109620094299
     },
     {
       "feature": "compensation_gap_pct",
-      "mean_abs_shap": 0.512140691280365
+      "mean_abs_shap": 0.5341825485229492
     },
     {
       "feature": "pending_approvals_count",
-      "mean_abs_shap": 0.491628497838974
+      "mean_abs_shap": 0.4979588985443115
     },
     {
       "feature": "total_stage_duration",
-      "mean_abs_shap": 0.4221709966659546
+      "mean_abs_shap": 0.4040467441082001
     },
     {
       "feature": "duration_declaration_to_award",
-      "mean_abs_shap": 0.1038525402545929
+      "mean_abs_shap": 0.10440557450056076
     },
     {
       "feature": "duration_award_to_compensation",
-      "mean_abs_shap": 0.09675727039575577
+      "mean_abs_shap": 0.10270032286643982
     },
     {
       "feature": "compensation_disbursed_inr",
-      "mean_abs_shap": 0.0777803435921669
+      "mean_abs_shap": 0.08113112300634384
     },
     {
       "feature": "duration_scrutiny_to_notification",
-      "mean_abs_shap": 0.07107634842395782
+      "mean_abs_shap": 0.072966568171978
     }
   ],
   "shap_sample_size": 200

@@ -29,12 +29,12 @@ Measured on the same 80/20 stratified holdout (`test_size=0.2, stratify=y, rando
 | Model | Accuracy | Weighted F1 |
 |---|---:|---:|
 | Decision tree (depth 4) | 0.7767 | 0.7721 |
-| Logistic regression | 0.8800 | 0.8796 |
+| Logistic regression | 0.8900 | 0.8896 |
 | Reconstructed generating-rule proxy | 0.8333 | 0.8332 |
 | XGBoost (active, 28 features, `state` dropped) | 0.8600 | 0.8598 |
 | XGBoost (previous, 29 features with `state`) | 0.8600 | 0.8597 |
 
-**Plain statement:** a linear logistic regression matches or exceeds the deployed XGBoost model on this synthetic dataset (0.8800 vs 0.8600 accuracy). The generating-rule proxy, which reconstructs the formula using `1 - compensation_disbursed_pct` as a noisy stand-in for the hidden `risk_factor`, reaches 0.8333 accuracy. This confirms the task is label recovery from a synthetic formula, not genuine delay prediction.
+**Plain statement:** a linear logistic regression matches or exceeds the deployed XGBoost model on this synthetic dataset (0.8900 vs 0.8600 accuracy). The generating-rule proxy, which reconstructs the formula using `1 - compensation_disbursed_pct` as a noisy stand-in for the hidden `risk_factor`, reaches 0.8333 accuracy. This confirms the task is label recovery from a synthetic formula, not genuine delay prediction.
 
 ## Features
 
@@ -59,7 +59,7 @@ Leakage columns `delay_days`, `delay_ratio`, `actual_total_duration_days`, `dela
 | Metric | Value |
 |---|---:|
 | Holdout accuracy | 0.8600 |
-| Holdout weighted precision | 0.8610 |
+| Holdout weighted precision | 0.8605 |
 | Holdout weighted recall | 0.8600 |
 | Holdout weighted F1 | 0.8598 (was 0.8597) |
 | Majority-class baseline accuracy | 0.3733 |
@@ -69,16 +69,16 @@ Leakage columns `delay_days`, `delay_ratio`, `actual_total_duration_days`, `dela
 
 | Class | Precision | Recall | F1 | Support |
 |---|---:|---:|---:|---:|
-| Low | 0.8793 | 0.9107 | 0.8947 | 56 |
-| Medium | 0.8925 | 0.8218 | 0.8557 | 101 |
-| High | 0.8475 | 0.8929 | 0.8696 | 112 |
+| Low | 0.8772 | 0.8929 | 0.8850 | 56 |
+| Medium | 0.8842 | 0.8317 | 0.8571 | 101 |
+| High | 0.8547 | 0.8929 | 0.8734 | 112 |
 | Critical | 0.7742 | 0.7742 | 0.7742 | 31 |
 
 ### Confusion matrix (rows = true, columns = predicted; order Low, Medium, High, Critical)
 
 ```
-[[51,  5,  0,  0],
- [ 7, 83, 11,  0],
+[[50,  6,  0,  0],
+ [ 7, 84, 10,  0],
  [ 0,  5, 100, 7],
  [ 0,  0,  7, 24]]
 ```
@@ -90,12 +90,12 @@ Critical is the weakest class (F1 0.7742; 7 of 31 Critical projects predicted as
 | Model | Holdout accuracy | Holdout weighted F1 | 5-fold CV accuracy | 5-fold CV weighted F1 |
 |---|---:|---:|---:|---:|
 | Majority class | 0.3733 | 0.2030 | 0.3733 | 0.2030 |
-| Logistic regression | 0.8800 | 0.8796 | 0.8840 | 0.8837 |
+| Logistic regression | 0.8900 | 0.8896 | 0.8867 | 0.8864 |
 | Generating-rule proxy | 0.8333 | 0.8332 | 0.8227 | 0.8231 |
 | XGBoost (active, 28 features) | 0.8600 | 0.8598 | 0.8827 | — |
 | XGBoost (previous, 29 features) | 0.8600 | 0.8597 | 0.8787 | — |
 
-**If baselines match or beat XGBoost, state that plainly:** logistic regression beats XGBoost on both the holdout (0.8800 vs 0.8600) and 5-fold CV accuracy (0.8840 vs 0.8787). There is no evidence that gradient boosting adds value over a linear model on this synthetic data.
+**If baselines match or beat XGBoost, state that plainly:** logistic regression beats XGBoost on both the holdout (0.8900 vs 0.8600) and 5-fold CV accuracy (0.8867 vs 0.8827). There is no evidence that gradient boosting adds value over a linear model on this synthetic data.
 
 ## SHAP top features (`models/card_metrics.json`)
 
@@ -103,16 +103,16 @@ Mean |SHAP| across 200 held-out rows (TreeExplainer over the 4-class output):
 
 | Rank | Feature | Mean abs SHAP |
 |---:|---|---:|
-| 1 | `rr_progress_percent` | 1.0712 |
-| 2 | `dispute_duration_days` | 0.6526 |
-| 3 | `compensation_disbursed_pct` | 0.6083 |
-| 4 | `compensation_gap_pct` | 0.5121 |
-| 5 | `pending_approvals_count` | 0.4916 |
-| 6 | `total_stage_duration` | 0.4222 |
-| 7 | `duration_declaration_to_award` | 0.1039 |
-| 8 | `duration_award_to_compensation` | 0.0968 |
-| 9 | `compensation_disbursed_inr` | 0.0778 |
-| 10 | `duration_scrutiny_to_notification` | 0.0711 |
+| 1 | `rr_progress_percent` | 1.0575 |
+| 2 | `dispute_duration_days` | 0.6578 |
+| 3 | `compensation_disbursed_pct` | 0.5930 |
+| 4 | `compensation_gap_pct` | 0.5342 |
+| 5 | `pending_approvals_count` | 0.4980 |
+| 6 | `total_stage_duration` | 0.4040 |
+| 7 | `duration_declaration_to_award` | 0.1044 |
+| 8 | `duration_award_to_compensation` | 0.1027 |
+| 9 | `compensation_disbursed_inr` | 0.0811 |
+| 10 | `duration_scrutiny_to_notification` | 0.0730 |
 
 These are the exact variables that appear in the synthetic `risk_score` formula, which is consistent with label recovery rather than causal discovery.
 

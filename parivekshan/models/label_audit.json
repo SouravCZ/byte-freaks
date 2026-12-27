@@ -3,7 +3,7 @@
   "n_rows": 1500,
   "n_train": 1200,
   "n_test": 300,
-  "n_features": 29,
+  "n_features": 28,
   "split": "train_test_split(test_size=0.2, stratify=y, random_state=42)",
   "label_generation": {
     "generator": "generate_dataset.py",
@@ -30,13 +30,13 @@
     },
     {
       "model": "logistic_regression",
-      "accuracy": 0.88,
-      "f1_weighted": 0.8795778841041999
+      "accuracy": 0.89,
+      "f1_weighted": 0.8896094730692372
     },
     {
       "model": "xgb_active",
       "accuracy": 0.86,
-      "f1_weighted": 0.8597308263936398
+      "f1_weighted": 0.8598184819392842
     },
     {
       "model": "generating_rule_proxy",
