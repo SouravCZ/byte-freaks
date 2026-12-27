@@ -36,6 +36,7 @@ const SQL_FILES = [
   'database/seed.sql',
   'database/migrations/002_auth.sql',
   'database/migrations/003_ml_scoring.sql',
+  'database/migrations/004_disable_legacy_users.sql',
 ]
 
 for (const rel of SQL_FILES) {

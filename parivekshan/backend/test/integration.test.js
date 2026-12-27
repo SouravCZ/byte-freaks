@@ -62,6 +62,20 @@ test('integration: login succeeds for each demo role', { skip: enabled ? false :
   assert.equal(bad.status, 401)
 })
 
+test('integration: legacy seed.sql roles (collector, adm, bdo, lao) cannot authenticate', { skip: enabled ? false : reason }, async () => {
+  const { rows } = await pool.query(
+    `SELECT email, role, is_active, password_hash FROM users WHERE role IN ('collector', 'adm', 'bdo', 'lao')`
+  )
+  for (const row of rows) {
+    assert.equal(row.password_hash, null, `legacy user ${row.email} must have null password_hash`)
+    assert.equal(row.is_active, false, `legacy user ${row.email} must be inactive`)
+  }
+  for (const email of ['admla@parivekshan.gov.in', 'bdo@parivekshan.gov.in', 'lao@parivekshan.gov.in', 'collector@parivekshan.gov.in']) {
+    const res = await request(app).post('/api/auth/login').send({ email, password: 'any-password' })
+    assert.equal(res.status, 401, `expected 401 for legacy user ${email}`)
+  }
+})
+
 test('integration: GET /api/projects rejects missing token and accepts valid tokens', { skip: enabled ? false : reason }, async () => {
   const unauth = await request(app).get('/api/projects')
   assert.equal(unauth.status, 401)

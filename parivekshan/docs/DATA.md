@@ -12,7 +12,7 @@ This document states exactly what data is real, what is synthetic, where each da
 - Historical source: `new_states_mock_data.csv` (generated externally as mock data, previously in `~/Downloads`), imported by `backend/src/scripts/import-claude-synth.js` and merged into the frontend CSV in commit `3364628` (`Update model metrics and retrain pipeline with new data`). The committed CSV and the Downloads CSV have identical content apart from line endings.
 - Current bootstrap source of truth: `scripts/seed-projects.mjs`, called by `scripts/bootstrap.mjs` (`npm run bootstrap` from `parivekshan/`). It reads `frontend/public/west_bengal_projects.csv` and deterministically inserts `16` blocks, `66` projects, `198` risk-driver rows (`3` per project), `792` risk-history snapshots (`12` per project), and `5` alerts for the highest-risk projects.
 - Project IDs: `PA-6001` through `PA-6066`. All `66` rows have non-empty `latitude` and `longitude`; all `66` coordinate pairs are distinct.
-- `database/seed.sql` is only a minimal static fallback: it inserts `16` blocks and `4` legacy users (`collector`, `adm`, `bdo`, `lao`) and **0 projects**. Its comment refers to `npm run seed:claude-synth`, which is not part of `npm run bootstrap`; canonical loading is now `scripts/seed-projects.mjs`.
+- `database/seed.sql` is only a minimal static fallback: it inserts `16` blocks and **0 projects** (the `4` legacy user rows `collector`, `adm`, `bdo`, `lao` were removed and `database/migrations/004_disable_legacy_users.sql` disables any existing legacy rows). Canonical loading is `scripts/seed-projects.mjs`.
 
 ### Exact distribution after `npm run bootstrap`
 
@@ -57,7 +57,7 @@ GROUP BY 1, 2 ORDER BY 1, 2;
 - `risk_drivers`: three heuristic factors (`Approval Turnaround`, `Legal Dispute Burden`, `Documentation Gaps`, `Pending Approvals`, `R&R Outstanding`) derived from CSV numeric fields, ranked by computed impact percentage.
 - `risk_history`: 12 monthly synthetic snapshots per project with deterministic jitter (`±6` points) around `risk_score`, plus 12 extra snapshots for the three highest-risk projects, historically seeded for trend charts.
 - `alerts`: `5` records generated for the highest-risk projects with `risk_score >= 75`; severity is `critical` (>=90), `high` (>=80), or `moderate` otherwise.
-- Demo auth accounts: `4` legacy users from `database/seed.sql` plus `3` role-based demo users seeded by `backend/scripts/seed-auth.mjs` (passwords supplied only via environment variables in `backend/.env`; never committed).
+- Demo auth accounts: `3` role-based demo users (`admin`, `district_magistrate`, `viewer`) seeded by `backend/src/scripts/seed-auth.js` (passwords supplied only via environment variables in `backend/.env`; never committed). Legacy `seed.sql` roles (`collector`, `adm`, `bdo`, `lao`) have no credentials and cannot authenticate.
 
 ## ML training data and model
 

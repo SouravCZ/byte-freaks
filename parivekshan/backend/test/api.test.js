@@ -125,6 +125,19 @@ test('auth login success and failure cases', async () => {
     password: 'correct-password',
   })
   assert.equal(badRole.status, 403)
+
+  for (const legacyRole of ['collector', 'adm', 'bdo', 'lao']) {
+    const orig = pool.query
+    pool.query = async () => ({
+      rows: [{ id: `legacy-${legacyRole}`, email: `${legacyRole}@parivekshan.gov.in`, role: legacyRole, district: null, is_active: true, password_hash: 'x' }],
+    })
+    const res = await request(app).post('/api/auth/login').send({
+      email: `${legacyRole}@parivekshan.gov.in`,
+      password: 'any-password',
+    })
+    pool.query = orig
+    assert.equal(res.status, 401)
+  }
 })
 
 test('protected routes reject missing or invalid tokens', async () => {
