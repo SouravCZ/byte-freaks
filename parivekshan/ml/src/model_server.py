@@ -9,7 +9,7 @@ import hmac
 import os
 import sys
 import logging
-from typing import Optional
+from typing import Literal, Optional
 from fastapi import FastAPI, HTTPException, Request
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
@@ -53,34 +53,53 @@ async def verify_shared_secret(request: Request, call_next):
 
 # --- Pydantic models ---
 
+ProjectTypeEnum = Literal[
+    "Border Infrastructure",
+    "Highway",
+    "Industrial",
+    "Power Line",
+    "Railway",
+    "Resettlement",
+]
+StatusEnum = Literal["active", "completed", "on_hold", "planned"]
+DisputeTypeEnum = Literal[
+    "boundary",
+    "compensation",
+    "encroachment",
+    "legal_challenge",
+    "none",
+    "title_dispute",
+]
+
+
 class ProjectFeatures(BaseModel):
-    """Project features for prediction."""
+    """Project features for prediction (all 28 engineered features derived from these 25 inputs)."""
     project_id: Optional[str] = None
-    project_type: str = "Highway"
-    status: str = "active"
-    dispute_type: str = "none"
-    area_acquired_hectares: float = 5.0
-    dispute_duration_days: int = 0
-    pending_approvals_count: int = 0
-    avg_approval_turnaround_days: float = 20.0
-    stakeholder_responsiveness_score: float = 5.0
-    compensation_assessed_inr: float = 500000.0
-    compensation_disbursed_inr: float = 250000.0
-    compensation_disbursed_pct: float = 0.5
-    affected_families: int = 50
-    displaced_families: int = 20
-    rr_progress_percent: float = 50.0
-    cohort_benchmark_days: int = 600
-    legal_dispute_flag: int = 0
-    documentation_complete: int = 1
-    rr_required: int = 0
-    duration_proposed_to_scrutiny: float = 60
-    duration_scrutiny_to_notification: float = 60
-    duration_notification_to_declaration: float = 120
-    duration_declaration_to_award: float = 90
-    duration_award_to_compensation: float = 60
-    duration_compensation_to_possession: float = 60
-    duration_possession_to_closed: float = 45
+    project_type: ProjectTypeEnum = "Highway"
+    status: StatusEnum = "active"
+    dispute_type: DisputeTypeEnum = "none"
+    area_acquired_hectares: float = Field(default=5.0, gt=0.0, le=100000.0)
+    dispute_duration_days: int = Field(default=0, ge=0, le=10000)
+    pending_approvals_count: int = Field(default=0, ge=0, le=1000)
+    avg_approval_turnaround_days: float = Field(default=20.0, ge=0.0, le=3650.0)
+    stakeholder_responsiveness_score: float = Field(default=5.0, ge=0.0, le=100.0)
+    compensation_assessed_inr: float = Field(default=500000.0, ge=0.0, le=1e12)
+    compensation_disbursed_inr: float = Field(default=250000.0, ge=0.0, le=1e12)
+    compensation_disbursed_pct: float = Field(default=0.5, ge=0.0, le=100.0)
+    affected_families: int = Field(default=50, ge=0, le=1000000)
+    displaced_families: int = Field(default=20, ge=0, le=1000000)
+    rr_progress_percent: float = Field(default=50.0, ge=0.0, le=100.0)
+    cohort_benchmark_days: int = Field(default=600, ge=1, le=10000)
+    legal_dispute_flag: int = Field(default=0, ge=0, le=1)
+    documentation_complete: int = Field(default=1, ge=0, le=1)
+    rr_required: int = Field(default=0, ge=0, le=1)
+    duration_proposed_to_scrutiny: float = Field(default=60.0, ge=0.0, le=10000.0)
+    duration_scrutiny_to_notification: float = Field(default=60.0, ge=0.0, le=10000.0)
+    duration_notification_to_declaration: float = Field(default=120.0, ge=0.0, le=10000.0)
+    duration_declaration_to_award: float = Field(default=90.0, ge=0.0, le=10000.0)
+    duration_award_to_compensation: float = Field(default=60.0, ge=0.0, le=10000.0)
+    duration_compensation_to_possession: float = Field(default=60.0, ge=0.0, le=10000.0)
+    duration_possession_to_closed: float = Field(default=45.0, ge=0.0, le=10000.0)
 
 
 class SimulationRequest(BaseModel):

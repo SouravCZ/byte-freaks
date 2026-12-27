@@ -78,7 +78,12 @@ def test_predict_endpoint_schema():
 
     unseen_cat = client.post('/predict', json={'project_type': 'UnseenCategoryXYZ'})
     assert unseen_cat.status_code == 422
-    assert 'Allowed values' in unseen_cat.json()['detail']
+    assert 'project_type' in str(unseen_cat.json()['detail'])
+
+    predictor = RiskPredictor()
+    predictor.load()
+    with pytest.raises(ValueError, match='Allowed values'):
+        predictor.encode_project({'project_type': 'UnseenCategoryXYZ'})
 
 
 def test_metrics_file_consistency(dataset):
@@ -128,3 +133,20 @@ def test_shared_secret_enforcement(monkeypatch):
 
     ok = client.post('/predict', json={'project_type': 'Highway'}, headers={'X-ML-Secret': 'super-secret-value'})
     assert ok.status_code == 200
+
+
+def test_feature_range_and_enum_validation():
+    client = TestClient(app)
+    bad_cases = [
+        {'area_acquired_hectares': -1.0},
+        {'rr_progress_percent': 150.0},
+        {'compensation_disbursed_pct': -0.1},
+        {'legal_dispute_flag': 2},
+        {'cohort_benchmark_days': 0},
+        {'duration_proposed_to_scrutiny': -5},
+        {'status': 'invalid_status'},
+        {'dispute_type': 'invalid_dispute'},
+    ]
+    for payload in bad_cases:
+        res = client.post('/predict', json=payload)
+        assert res.status_code == 422, f'Expected 422 for {payload}, got {res.status_code}'

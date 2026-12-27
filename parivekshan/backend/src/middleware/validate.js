@@ -55,9 +55,66 @@ export function validateLogin(req, res, next) {
   next()
 }
 
+const ML_ENUMS = {
+  project_type: ['Border Infrastructure', 'Highway', 'Industrial', 'Power Line', 'Railway', 'Resettlement'],
+  status: ['active', 'completed', 'on_hold', 'planned'],
+  dispute_type: ['boundary', 'compensation', 'encroachment', 'legal_challenge', 'none', 'title_dispute'],
+}
+
+const ML_RANGES = {
+  area_acquired_hectares: [0.0001, 100000],
+  dispute_duration_days: [0, 10000],
+  pending_approvals_count: [0, 1000],
+  avg_approval_turnaround_days: [0, 3650],
+  stakeholder_responsiveness_score: [0, 100],
+  compensation_assessed_inr: [0, 1e12],
+  compensation_disbursed_inr: [0, 1e12],
+  compensation_disbursed_pct: [0, 100],
+  affected_families: [0, 1000000],
+  displaced_families: [0, 1000000],
+  rr_progress_percent: [0, 100],
+  cohort_benchmark_days: [1, 10000],
+  legal_dispute_flag: [0, 1],
+  documentation_complete: [0, 1],
+  rr_required: [0, 1],
+  duration_proposed_to_scrutiny: [0, 10000],
+  duration_scrutiny_to_notification: [0, 10000],
+  duration_notification_to_declaration: [0, 10000],
+  duration_declaration_to_award: [0, 10000],
+  duration_award_to_compensation: [0, 10000],
+  duration_compensation_to_possession: [0, 10000],
+  duration_possession_to_closed: [0, 10000],
+}
+
+function validateFeatureObject(obj) {
+  if (!isPlainObject(obj)) return 'Feature payload must be a JSON object'
+  for (const [field, allowed] of Object.entries(ML_ENUMS)) {
+    if (obj[field] !== undefined && obj[field] !== null && !allowed.includes(obj[field])) {
+      return `Invalid ${field}: must be one of ${allowed.join(', ')}`
+    }
+  }
+  for (const [field, [min, max]] of Object.entries(ML_RANGES)) {
+    if (obj[field] === undefined || obj[field] === null) continue
+    if (typeof obj[field] !== 'number' || !Number.isFinite(obj[field])) {
+      return `${field} must be a finite number`
+    }
+    if (obj[field] < min || obj[field] > max) {
+      return `${field} must be between ${min} and ${max}`
+    }
+  }
+  return null
+}
+
 export function validateProjectFeatures(req, res, next) {
   const b = req.body
   if (!isPlainObject(b) && !Array.isArray(b)) return fail(res, 'Request body must be an object or array')
+  const items = Array.isArray(b)
+    ? b
+    : (isPlainObject(b.project) ? [b.project, ...(isPlainObject(b.modified_features) ? [b.modified_features] : [])] : [b])
+  for (const item of items) {
+    const err = validateFeatureObject(item)
+    if (err) return fail(res, err)
+  }
   next()
 }
 

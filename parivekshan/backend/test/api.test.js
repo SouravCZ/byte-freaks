@@ -197,6 +197,18 @@ test('input validation returns 400 on invalid payloads', async () => {
     (await request(app).patch('/api/alerts/1').set('Authorization', auth).send({ is_read: 'yes' })).status,
     400
   )
+  assert.equal(
+    (await request(app).post('/api/ml/predict').set('Authorization', auth).send({ rr_progress_percent: 150 })).status,
+    400
+  )
+  assert.equal(
+    (await request(app).post('/api/ml/predict').set('Authorization', auth).send({ project_type: 'UnknownType' })).status,
+    400
+  )
+  assert.equal(
+    (await request(app).post('/api/ml/predict').set('Authorization', auth).send({ area_acquired_hectares: -5 })).status,
+    400
+  )
 })
 
 test('ML proxy forwards authenticated calls and mocks ML server', async () => {
