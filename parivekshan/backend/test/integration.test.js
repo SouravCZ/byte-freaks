@@ -228,13 +228,15 @@ test('integration: ML proxy forwards to mocked ML server and enforces auth', { s
       .set('Authorization', `Bearer ${adminToken}`)
     assert.equal(batch.status, 200)
     assert.equal(batch.body.predictions_count, 0)
+    assert.ok(Array.isArray(batch.body.imputed_features))
+    assert.ok(batch.body.imputed_features.includes('cohort_benchmark_days'))
     const batchCall = calls.find((c) => c.url.endsWith('/batch-predict'))
     assert.ok(batchCall)
     assert.equal(batchCall.body.length, TOTAL_PROJECTS)
     assert.equal(batchCall.body[0].dispute_type, 'none')
-    assert.equal(batchCall.body[0].avg_approval_turnaround_days, 20)
-    assert.equal(batchCall.body[0].cohort_benchmark_days, 600)
-    assert.equal(batchCall.body[0].compensation_assessed_inr, 500000)
+    assert.equal(batchCall.body[0].avg_approval_turnaround_days, 32)
+    assert.equal(batchCall.body[0].cohort_benchmark_days, 592)
+    assert.equal(batchCall.body[0].compensation_assessed_inr, 155962.5)
 
     const viewerBatch = await request(app).post('/api/ml/batch-predict')
       .set('Authorization', `Bearer ${viewerToken}`)
@@ -245,6 +247,62 @@ test('integration: ML proxy forwards to mocked ML server and enforces auth', { s
     assert.equal(down.status, 503)
   } finally {
     global.fetch = originalFetch
-    await pool.end()
   }
+})
+
+test('integration: batch-predict writes ml_risk_score/category idempotently without overwriting seed risk_score', { skip: enabled ? false : reason }, async () => {
+  const adminToken = tokens.admin
+  const { rows: before } = await pool.query('SELECT id, risk_score FROM projects ORDER BY code ASC')
+  const originalFetch = global.fetch
+  global.fetch = async (url, options = {}) => {
+    if (String(url).endsWith('/batch-predict')) {
+      const items = JSON.parse(options.body)
+      return {
+        ok: true,
+        status: 200,
+        json: async () => ({
+          count: items.length,
+          predictions: items.map((item, idx) => ({
+            project_id: item.project_id,
+            risk_score: ((idx % 4) + 1) * 0.2,
+            risk_category: ['Low', 'Medium', 'High', 'Critical'][idx % 4],
+            top_factors: [{ feature: 'compensation_gap_pct', value: 0.5, impact: 0.12 }],
+          })),
+        }),
+      }
+    }
+    return { ok: true, status: 200, json: async () => ({}) }
+  }
+  try {
+    const first = await request(app).post('/api/ml/batch-predict').set('Authorization', `Bearer ${adminToken}`)
+    assert.equal(first.status, 200)
+    assert.equal(first.body.predictions_count, TOTAL_PROJECTS)
+
+    const { rows: afterFirst } = await pool.query(
+      'SELECT id, risk_score, ml_risk_score, ml_risk_category, ml_scored_at FROM projects ORDER BY code ASC'
+    )
+    assert.deepEqual(
+      afterFirst.map((r) => r.risk_score),
+      before.map((r) => r.risk_score),
+      'seed risk_score must not be overwritten by batch-predict'
+    )
+    assert.ok(afterFirst.every((r) => r.ml_risk_score !== null && r.ml_risk_category !== null && r.ml_scored_at !== null))
+
+    const second = await request(app).post('/api/ml/batch-predict').set('Authorization', `Bearer ${adminToken}`)
+    assert.equal(second.status, 200)
+    const { rows: afterSecond } = await pool.query(
+      'SELECT id, risk_score, ml_risk_score, ml_risk_category FROM projects ORDER BY code ASC'
+    )
+    assert.deepEqual(
+      afterSecond.map((r) => ({ id: r.id, risk_score: r.risk_score, ml_risk_score: r.ml_risk_score, ml_risk_category: r.ml_risk_category })),
+      afterFirst.map((r) => ({ id: r.id, risk_score: r.risk_score, ml_risk_score: r.ml_risk_score, ml_risk_category: r.ml_risk_category })),
+      'running batch-predict twice must produce identical results'
+    )
+  } finally {
+    global.fetch = originalFetch
+  }
+})
+
+test.after(async () => {
+  await pool.end()
 })

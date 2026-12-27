@@ -156,9 +156,11 @@ def train(csv_path=None):
         print(f"  {TARGET_CLASSES[cls]}: {count} ({count/len(y)*100:.1f}%)")
 
     # Split
-    X_train, X_test, y_train, y_test = train_test_split(
-        X, y, test_size=0.2, stratify=y, random_state=42
+    train_idx, test_idx = train_test_split(
+        np.arange(len(y)), test_size=0.2, stratify=y, random_state=42
     )
+    X_train, X_test = X[train_idx], X[test_idx]
+    y_train, y_test = y[train_idx], y[test_idx]
     print(f"\nTrain: {X_train.shape[0]}, Test: {X_test.shape[0]}")
 
     # Compute sample weights for class imbalance
@@ -249,6 +251,14 @@ def train(csv_path=None):
     joblib.dump(model, model_versioned_path)
     joblib.dump(encoders, encoders_path)
 
+    # Compute training-set medians and categorical modes for imputation
+    train_raw = df.iloc[train_idx]
+    num_cols = STAGE_COLS + OPERATIONAL_COLS + COMP_FAM_COLS
+    feature_medians = {col: float(train_raw[col].median()) for col in num_cols}
+    for col in BOOL_COLS:
+        feature_medians[col] = int(train_raw[col].astype(int).median())
+    categorical_modes = {col: str(train_raw[col].mode().iloc[0]) for col in CAT_COLS}
+
     # Feature meta
     feature_meta = {
         'feature_cols': feature_cols,
@@ -256,6 +266,8 @@ def train(csv_path=None):
         'encoder_classes': {
             col: encoders[col].classes_.tolist() for col in CAT_COLS
         },
+        'feature_medians': feature_medians,
+        'categorical_modes': categorical_modes,
     }
     with open(meta_path, 'w') as f:
         json.dump(feature_meta, f, indent=2)

@@ -84,7 +84,8 @@ router.get('/projects', requireAuth, ANY_AUTHENTICATED, async (req, res) => {
   const where = conditions.length ? `WHERE ${conditions.join(' AND ')}` : ''
   const text = `
     SELECT p.id, p.code, p.name, p.project_type, p.description,
-           p.status, p.risk_score, p.delay_days, p.lead_time_days,
+           p.status, p.risk_score, p.ml_risk_score, p.ml_risk_category, p.ml_scored_at,
+           p.delay_days, p.lead_time_days,
            p.mouzas_affected, p.start_date, p.target_date,
            p.latitude, p.longitude,
            b.name AS block, b.district
@@ -108,7 +109,8 @@ router.get('/projects/:id', requireAuth, ANY_AUTHENTICATED, async (req, res) => 
     const scope = districtScopeSql(req.user, 2, 'b')
     const projectRows = await query(
       `SELECT p.id, p.code, p.name, p.project_type, p.description,
-              p.status, p.risk_score, p.delay_days, p.lead_time_days,
+              p.status, p.risk_score, p.ml_risk_score, p.ml_risk_category, p.ml_scored_at,
+              p.delay_days, p.lead_time_days,
               p.mouzas_affected, p.start_date, p.target_date, p.actual_date,
               p.latitude, p.longitude,
               b.name AS block, b.district

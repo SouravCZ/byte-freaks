@@ -71,5 +71,35 @@
       "none",
       "title_dispute"
     ]
+  },
+  "feature_medians": {
+    "duration_proposed_to_scrutiny": 74.0,
+    "duration_scrutiny_to_notification": 60.0,
+    "duration_notification_to_declaration": 120.0,
+    "duration_declaration_to_award": 89.0,
+    "duration_award_to_compensation": 74.0,
+    "duration_compensation_to_possession": 91.0,
+    "duration_possession_to_closed": 59.0,
+    "area_acquired_hectares": 4.49,
+    "dispute_duration_days": 67.0,
+    "pending_approvals_count": 1.0,
+    "avg_approval_turnaround_days": 32.0,
+    "stakeholder_responsiveness_score": 2.7,
+    "compensation_assessed_inr": 155962.5,
+    "compensation_disbursed_inr": 60174.5,
+    "compensation_disbursed_pct": 0.499,
+    "affected_families": 252.0,
+    "displaced_families": 80.0,
+    "rr_progress_percent": 49.2,
+    "cohort_benchmark_days": 592.0,
+    "legal_dispute_flag": 0,
+    "documentation_complete": 1,
+    "rr_required": 1
+  },
+  "categorical_modes": {
+    "project_type": "Power Line",
+    "state": "Uttar Pradesh",
+    "status": "completed",
+    "dispute_type": "encroachment"
   }
 }

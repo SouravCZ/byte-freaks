@@ -178,7 +178,7 @@ Routes:
 | GET | `/api/ml/features` | all roles | Model feature list |
 | POST | `/api/ml/predict` | all roles | Predict risk for a project (validated) |
 | POST | `/api/ml/simulate` | all roles | Counterfactual simulation |
-| POST | `/api/ml/batch-predict` | admin | Batch predict all projects |
+| POST | `/api/ml/batch-predict` | admin | Batch predict all projects (writes `ml_risk_score`, `ml_risk_category`, `ml_scored_at`; imputes missing DB features from training medians) |
 | GET | `/api/ml/registry` | all roles | List model versions |
 | POST | `/api/ml/retrain` | admin | Trigger gated retrain (also requires `ENABLE_RETRAIN=true`) |
 

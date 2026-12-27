@@ -1,5 +1,6 @@
 import { Router } from 'express'
 import { execFile } from 'node:child_process'
+import { readFileSync } from 'node:fs'
 import { promisify } from 'node:util'
 import { fileURLToPath } from 'node:url'
 import { query } from '../db.js'
@@ -14,6 +15,45 @@ const ML_SERVER_URL = process.env.ML_SERVER_URL || 'http://localhost:8001'
 const ENABLE_RETRAIN = process.env.ENABLE_RETRAIN === 'true'
 const RETRAIN_SCRIPT = fileURLToPath(new URL('../../ml/src/retrain_pipeline.py', import.meta.url))
 const RETRAIN_CWD = fileURLToPath(new URL('../../ml/src', import.meta.url))
+const FEATURE_META_PATH = fileURLToPath(new URL('../../../models/feature_meta.json', import.meta.url))
+
+function loadFeatureMedians() {
+  try {
+    const meta = JSON.parse(readFileSync(FEATURE_META_PATH, 'utf8'))
+    return {
+      medians: meta.feature_medians || {},
+      modes: meta.categorical_modes || {},
+    }
+  } catch {
+    return { medians: {}, modes: {} }
+  }
+}
+
+const { medians: TRAINING_MEDIANS, modes: CATEGORICAL_MODES } = loadFeatureMedians()
+
+const IMPUTED_DB_FEATURES = [
+  'duration_proposed_to_scrutiny',
+  'duration_scrutiny_to_notification',
+  'duration_notification_to_declaration',
+  'duration_declaration_to_award',
+  'duration_award_to_compensation',
+  'duration_compensation_to_possession',
+  'duration_possession_to_closed',
+  'area_acquired_hectares',
+  'dispute_duration_days',
+  'pending_approvals_count',
+  'avg_approval_turnaround_days',
+  'stakeholder_responsiveness_score',
+  'compensation_assessed_inr',
+  'compensation_disbursed_inr',
+  'compensation_disbursed_pct',
+  'displaced_families',
+  'rr_progress_percent',
+  'cohort_benchmark_days',
+  'legal_dispute_flag',
+  'documentation_complete',
+  'dispute_type',
+]
 
 let retrainInFlight = false
 
@@ -80,44 +120,61 @@ router.post('/batch-predict', requireAuth, requireRole('admin'), async (req, res
     const scope = districtScopeSql(req.user, 1, 'b')
     const { rows: projects } = await query(`
       SELECT p.id, p.code, p.name, p.project_type, p.status,
-             p.risk_score, p.delay_days, p.lead_time_days,
-             p.mouzas_affected,
-             b.name as state, b.district
+             p.delay_days, p.lead_time_days, p.mouzas_affected,
+             b.district as state, b.name as district
       FROM projects p
       LEFT JOIN blocks b ON b.id = p.block_id
       WHERE TRUE${scope.clause}
-      ORDER BY p.risk_score DESC
+      ORDER BY p.code ASC
     `, scope.params)
 
-    const mlProjects = projects.map(p => ({
-      project_id: p.id,
-      project_type: p.project_type || 'Infrastructure',
-      state: p.state || 'Maharashtra',
-      status: p.status || 'active',
-      dispute_type: 'none',
-      area_acquired_hectares: p.mouzas_affected * 2.5 || 5.0,
-      dispute_duration_days: p.delay_days || 0,
-      pending_approvals_count: Math.floor((p.risk_score || 0) / 25),
-      avg_approval_turnaround_days: 20.0,
-      stakeholder_responsiveness_score: Math.max(1, 10 - (p.risk_score || 0) / 10),
-      compensation_assessed_inr: 500000,
-      compensation_disbursed_inr: 500000 * (1 - (p.risk_score || 0) / 100),
-      compensation_disbursed_pct: 1 - (p.risk_score || 0) / 100,
-      affected_families: p.mouzas_affected * 8 || 50,
-      displaced_families: Math.floor((p.mouzas_affected * 8 || 50) * 0.4),
-      rr_progress_percent: Math.max(0, 100 - (p.risk_score || 0)),
-      cohort_benchmark_days: 600,
-      legal_dispute_flag: p.risk_score > 60 ? 1 : 0,
-      documentation_complete: p.risk_score < 50 ? 1 : 0,
-      rr_required: p.project_type === 'Resettlement' ? 1 : 0,
-    }))
+    const m = TRAINING_MEDIANS
+    const imputedSet = new Set(IMPUTED_DB_FEATURES)
+    const mlProjects = projects.map((p) => {
+      const hasFamilies = Number.isFinite(p.mouzas_affected) && p.mouzas_affected > 0
+      if (!hasFamilies) imputedSet.add('affected_families')
+      return {
+        project_id: p.id,
+        project_type: p.project_type || CATEGORICAL_MODES.project_type || 'Highway',
+        state: p.state || CATEGORICAL_MODES.state || 'Maharashtra',
+        status: p.status || CATEGORICAL_MODES.status || 'active',
+        dispute_type: 'none',
+        duration_proposed_to_scrutiny: m.duration_proposed_to_scrutiny ?? 74,
+        duration_scrutiny_to_notification: m.duration_scrutiny_to_notification ?? 60,
+        duration_notification_to_declaration: m.duration_notification_to_declaration ?? 120,
+        duration_declaration_to_award: m.duration_declaration_to_award ?? 89,
+        duration_award_to_compensation: m.duration_award_to_compensation ?? 74,
+        duration_compensation_to_possession: m.duration_compensation_to_possession ?? 91,
+        duration_possession_to_closed: m.duration_possession_to_closed ?? 59,
+        area_acquired_hectares: m.area_acquired_hectares ?? 4.49,
+        dispute_duration_days: m.dispute_duration_days ?? 67,
+        pending_approvals_count: m.pending_approvals_count ?? 1,
+        avg_approval_turnaround_days: m.avg_approval_turnaround_days ?? 32,
+        stakeholder_responsiveness_score: m.stakeholder_responsiveness_score ?? 2.7,
+        compensation_assessed_inr: m.compensation_assessed_inr ?? 155962.5,
+        compensation_disbursed_inr: m.compensation_disbursed_inr ?? 60174.5,
+        compensation_disbursed_pct: m.compensation_disbursed_pct ?? 0.499,
+        affected_families: hasFamilies ? p.mouzas_affected : (m.affected_families ?? 252),
+        displaced_families: m.displaced_families ?? 80,
+        rr_progress_percent: m.rr_progress_percent ?? 49.2,
+        cohort_benchmark_days: m.cohort_benchmark_days ?? 592,
+        legal_dispute_flag: m.legal_dispute_flag ?? 0,
+        documentation_complete: m.documentation_complete ?? 1,
+        rr_required: p.project_type === 'Resettlement' ? 1 : 0,
+      }
+    })
 
     const result = await callMLServer('/batch-predict', 'POST', mlProjects)
 
     for (const pred of result.predictions) {
       if (!pred.project_id) continue
       const newScore = Math.round(pred.risk_score * 100)
-      await query('UPDATE projects SET risk_score = $2 WHERE id = $1', [pred.project_id, newScore])
+      await query(
+        `UPDATE projects
+         SET ml_risk_score = $2, ml_risk_category = $3, ml_scored_at = now()
+         WHERE id = $1`,
+        [pred.project_id, newScore, pred.risk_category || null]
+      )
       await query('DELETE FROM risk_drivers WHERE project_id = $1', [pred.project_id])
       if (pred.top_factors) {
         for (let i = 0; i < pred.top_factors.length; i++) {
@@ -132,7 +189,12 @@ router.post('/batch-predict', requireAuth, requireRole('admin'), async (req, res
       }
     }
 
-    res.json({ status: 'success', predictions_count: result.count, predictions: result.predictions })
+    res.json({
+      status: 'success',
+      predictions_count: result.count,
+      imputed_features: Array.from(imputedSet),
+      predictions: result.predictions,
+    })
   } catch (err) {
     res.status(500).json({ error: err.message })
   }
