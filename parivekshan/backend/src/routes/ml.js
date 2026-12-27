@@ -12,6 +12,7 @@ const router = Router()
 
 const ANY_AUTHENTICATED = requireRole('admin', 'district_magistrate', 'viewer')
 const ML_SERVER_URL = process.env.ML_SERVER_URL || 'http://localhost:8001'
+const ML_SHARED_SECRET = process.env.ML_SHARED_SECRET || ''
 const ENABLE_RETRAIN = process.env.ENABLE_RETRAIN === 'true'
 const RETRAIN_SCRIPT = fileURLToPath(new URL('../../ml/src/retrain_pipeline.py', import.meta.url))
 const RETRAIN_CWD = fileURLToPath(new URL('../../ml/src', import.meta.url))
@@ -60,9 +61,13 @@ let retrainInFlight = false
 
 async function callMLServer(path, method = 'GET', body = null) {
   const url = `${ML_SERVER_URL}${path}`
+  const headers = { 'Content-Type': 'application/json' }
+  if (ML_SHARED_SECRET) {
+    headers['X-ML-Secret'] = ML_SHARED_SECRET
+  }
   const options = {
     method,
-    headers: { 'Content-Type': 'application/json' },
+    headers,
   }
   if (body) {
     options.body = JSON.stringify(body)

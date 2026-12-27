@@ -2,15 +2,17 @@
 FastAPI model server for Freebuff delay-risk predictions.
 Serves predictions, simulations, and model info.
 
-Run: uvicorn model_server:app --host 0.0.0.0 --port 8001
+Run: uvicorn model_server:app --host 127.0.0.1 --port 8001
 """
 
+import hmac
 import os
 import sys
 import logging
 from typing import Optional
-from fastapi import FastAPI, HTTPException
+from fastapi import FastAPI, HTTPException, Request
 from fastapi.middleware.cors import CORSMiddleware
+from fastapi.responses import JSONResponse
 from pydantic import BaseModel, Field
 
 # Ensure module imports work
@@ -31,11 +33,22 @@ app = FastAPI(
 
 app.add_middleware(
     CORSMiddleware,
-    allow_origins=["*"],
-    allow_credentials=True,
-    allow_methods=["*"],
-    allow_headers=["*"],
+    allow_origins=os.getenv("CORS_ORIGINS", "http://localhost:5000").split(","),
+    allow_credentials=False,
+    allow_methods=["GET", "POST"],
+    allow_headers=["Content-Type", "X-ML-Secret"],
 )
+
+
+@app.middleware("http")
+async def verify_shared_secret(request: Request, call_next):
+    """Require X-ML-Secret header when ML_SHARED_SECRET is configured."""
+    expected = os.getenv("ML_SHARED_SECRET", "")
+    if expected:
+        provided = request.headers.get("X-ML-Secret", "")
+        if not hmac.compare_digest(provided, expected):
+            return JSONResponse(status_code=401, content={"detail": "Invalid or missing X-ML-Secret"})
+    return await call_next(request)
 
 
 # --- Pydantic models ---
@@ -209,4 +222,6 @@ async def batch_predict(projects: list[ProjectFeatures]):
 
 if __name__ == '__main__':
     import uvicorn
-    uvicorn.run(app, host="0.0.0.0", port=8001)
+    host = os.getenv("ML_HOST", "127.0.0.1")
+    port = int(os.getenv("ML_PORT", "8001"))
+    uvicorn.run(app, host=host, port=port)

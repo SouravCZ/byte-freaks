@@ -118,7 +118,8 @@ Configuration (`backend/.env`, see `backend/.env.example`):
 | `CORS_ORIGINS` | *(empty = deny all)* | Comma-separated allowed origins |
 | `JWT_SECRET` | *(required)* | Secret used to sign JWTs |
 | `JWT_EXPIRES_IN` | 8h | JWT lifetime |
-| `ML_SERVER_URL` | http://localhost:8001 | ML model server URL |
+| `ML_SERVER_URL` | http://127.0.0.1:8001 | ML model server URL |
+| `ML_SHARED_SECRET` | _(unset)_ | Shared secret sent as `X-ML-Secret` between backend and ML server |
 | `ENABLE_RETRAIN` | false | Enables admin-only retrain proxy |
 | `DISTRICT_OFFICER_DISTRICT` | West Bengal | District scope for `district_magistrate` users |
 | `ADMIN_PASSWORD`, `DISTRICT_MAGISTRATE_PASSWORD`, `VIEWER_PASSWORD` | *(empty)* | Demo account passwords for `npm run seed:auth` |
@@ -182,7 +183,9 @@ Routes:
 | GET | `/api/ml/registry` | all roles | List model versions |
 | POST | `/api/ml/retrain` | admin | Trigger gated retrain (also requires `ENABLE_RETRAIN=true`) |
 
-### ML Model Server (Direct, port 8001)
+### ML Model Server (Internal, `127.0.0.1:8001`)
+
+The FastAPI ML server binds to `127.0.0.1:8001` by default (configurable via `ML_HOST` / `ML_PORT`) and is not called directly by the browser; the frontend routes all prediction requests through the authenticated backend proxy (`/api/ml/predict`). When `ML_SHARED_SECRET` is set on both services, the backend sends it as the `X-ML-Secret` header and the ML server rejects requests without a matching secret (`401`).
 
 | Method | Endpoint | Description |
 |---|---|---|
@@ -202,7 +205,7 @@ pip install -r requirements.txt
 cd src
 python generate_dataset.py          # 1500 synthetic rows
 python train.py                     # trains xgb_risk_synthetic_v2.joblib
-python model_server.py              # uvicorn model_server:app --port 8001
+ML_HOST=127.0.0.1 ML_SHARED_SECRET=your-secret python model_server.py   # uvicorn model_server:app --host 127.0.0.1 --port 8001
 python audit_labels.py              # writes models/label_audit.json
 python baselines.py                 # writes models/baseline_metrics.json
 python card_metrics.py              # writes models/card_metrics.json

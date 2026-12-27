@@ -1,8 +1,7 @@
 import React, { useEffect, useState } from 'react'
 import { Link } from 'react-router-dom'
 import EmptyState from '../components/EmptyState'
-
-const ML_BASE = import.meta.env.VITE_ML_URL || 'http://localhost:8001'
+import { apiFetch } from '../lib/api'
 
 const RISK_COLORS = {
   Low: '#0e7c66',
@@ -39,12 +38,33 @@ function toBool(v) {
   return String(v).trim().toLowerCase() === 'true' ? 1 : 0
 }
 
+const ALLOWED_PROJECT_TYPES = new Set([
+  'Border Infrastructure', 'Highway', 'Industrial', 'Power Line', 'Railway', 'Resettlement',
+])
+const STATUS_MAP = {
+  Proposed: 'planned',
+  'Under Scrutiny': 'active',
+  'Preliminary Notification Issued': 'active',
+  'Declaration Issued': 'active',
+  'Award Passed': 'active',
+  'Possession Taken': 'active',
+  'Compensation Disbursed': 'active',
+  Closed: 'completed',
+}
+const ALLOWED_DISPUTE_TYPES = new Set([
+  'boundary', 'compensation', 'encroachment', 'legal_challenge', 'none', 'title_dispute',
+])
+
 function projectToMLPayload(p) {
+  const projectType = ALLOWED_PROJECT_TYPES.has(p.project_type)
+    ? p.project_type
+    : (p.project_type === 'Industrial Corridor' ? 'Industrial' : 'Highway')
+  const status = STATUS_MAP[p.status] || (['active', 'completed', 'on_hold', 'planned'].includes(p.status) ? p.status : 'active')
+  const disputeType = ALLOWED_DISPUTE_TYPES.has(p.dispute_type) ? p.dispute_type : 'none'
   return {
-    project_type: p.project_type || 'Infrastructure',
-    state: p.state || 'West Bengal',
-    status: p.status || 'active',
-    dispute_type: (p.dispute_type && p.dispute_type !== 'NaN') ? p.dispute_type : 'none',
+    project_type: projectType,
+    status,
+    dispute_type: disputeType,
     area_acquired_hectares: Number(p.area_acquired_hectares) || 5,
     dispute_duration_days: Number(p.dispute_duration_days) || 0,
     pending_approvals_count: Number(p.pending_approvals_count) || 0,
@@ -92,7 +112,7 @@ export default function MLProjects() {
           setProgress(i + 1)
           try {
             const payload = projectToMLPayload(data[i])
-            const r = await fetch(`${ML_BASE}/predict`, {
+            const r = await apiFetch('/api/ml/predict', {
               method: 'POST',
               headers: { 'Content-Type': 'application/json' },
               body: JSON.stringify(payload),

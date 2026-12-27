@@ -115,3 +115,16 @@ def test_metrics_file_consistency(dataset):
         check=True,
     )
     assert 'ARTIFACT_VERIFICATION_OK' in result.stdout
+
+
+def test_shared_secret_enforcement(monkeypatch):
+    client = TestClient(app)
+    monkeypatch.setenv('ML_SHARED_SECRET', 'super-secret-value')
+    no_header = client.post('/predict', json={'project_type': 'Highway'})
+    assert no_header.status_code == 401
+
+    wrong_header = client.post('/predict', json={'project_type': 'Highway'}, headers={'X-ML-Secret': 'wrong'})
+    assert wrong_header.status_code == 401
+
+    ok = client.post('/predict', json={'project_type': 'Highway'}, headers={'X-ML-Secret': 'super-secret-value'})
+    assert ok.status_code == 200
