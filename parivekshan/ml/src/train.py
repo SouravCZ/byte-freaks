@@ -70,10 +70,9 @@ BOOL_COLS = [
     'rr_required',
 ]
 
-# Categorical columns
+# Categorical columns (state dropped: uniform random in generator, zero predictive signal)
 CAT_COLS = [
     'project_type',
-    'state',
     'status',
     'dispute_type',
 ]

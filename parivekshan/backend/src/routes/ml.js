@@ -17,19 +17,20 @@ const RETRAIN_SCRIPT = fileURLToPath(new URL('../../ml/src/retrain_pipeline.py',
 const RETRAIN_CWD = fileURLToPath(new URL('../../ml/src', import.meta.url))
 const FEATURE_META_PATH = fileURLToPath(new URL('../../../models/feature_meta.json', import.meta.url))
 
-function loadFeatureMedians() {
+function loadFeatureMeta() {
   try {
     const meta = JSON.parse(readFileSync(FEATURE_META_PATH, 'utf8'))
     return {
       medians: meta.feature_medians || {},
       modes: meta.categorical_modes || {},
+      encoderClasses: meta.encoder_classes || {},
     }
   } catch {
-    return { medians: {}, modes: {} }
+    return { medians: {}, modes: {}, encoderClasses: {} }
   }
 }
 
-const { medians: TRAINING_MEDIANS, modes: CATEGORICAL_MODES } = loadFeatureMedians()
+const { medians: TRAINING_MEDIANS, modes: CATEGORICAL_MODES, encoderClasses: ENCODER_CLASSES } = loadFeatureMeta()
 
 const IMPUTED_DB_FEATURES = [
   'duration_proposed_to_scrutiny',
@@ -120,8 +121,7 @@ router.post('/batch-predict', requireAuth, requireRole('admin'), async (req, res
     const scope = districtScopeSql(req.user, 1, 'b')
     const { rows: projects } = await query(`
       SELECT p.id, p.code, p.name, p.project_type, p.status,
-             p.delay_days, p.lead_time_days, p.mouzas_affected,
-             b.district as state, b.name as district
+             p.delay_days, p.lead_time_days, p.mouzas_affected
       FROM projects p
       LEFT JOIN blocks b ON b.id = p.block_id
       WHERE TRUE${scope.clause}
@@ -129,15 +129,20 @@ router.post('/batch-predict', requireAuth, requireRole('admin'), async (req, res
     `, scope.params)
 
     const m = TRAINING_MEDIANS
+    const allowedTypes = ENCODER_CLASSES.project_type || []
+    const allowedStatuses = ENCODER_CLASSES.status || []
     const imputedSet = new Set(IMPUTED_DB_FEATURES)
     const mlProjects = projects.map((p) => {
       const hasFamilies = Number.isFinite(p.mouzas_affected) && p.mouzas_affected > 0
       if (!hasFamilies) imputedSet.add('affected_families')
+      const validType = allowedTypes.length === 0 || allowedTypes.includes(p.project_type)
+      if (!validType) imputedSet.add('project_type')
+      const validStatus = allowedStatuses.length === 0 || allowedStatuses.includes(p.status)
+      if (!validStatus) imputedSet.add('status')
       return {
         project_id: p.id,
-        project_type: p.project_type || CATEGORICAL_MODES.project_type || 'Highway',
-        state: p.state || CATEGORICAL_MODES.state || 'Maharashtra',
-        status: p.status || CATEGORICAL_MODES.status || 'active',
+        project_type: validType ? p.project_type : (CATEGORICAL_MODES.project_type || 'Power Line'),
+        status: validStatus ? p.status : (CATEGORICAL_MODES.status || 'completed'),
         dispute_type: 'none',
         duration_proposed_to_scrutiny: m.duration_proposed_to_scrutiny ?? 74,
         duration_scrutiny_to_notification: m.duration_scrutiny_to_notification ?? 60,

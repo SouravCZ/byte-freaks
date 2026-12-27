@@ -43,8 +43,7 @@ app.add_middleware(
 class ProjectFeatures(BaseModel):
     """Project features for prediction."""
     project_id: Optional[str] = None
-    project_type: str = "Infrastructure"
-    state: str = "Maharashtra"
+    project_type: str = "Highway"
     status: str = "active"
     dispute_type: str = "none"
     area_acquired_hectares: float = 5.0
@@ -122,6 +121,8 @@ async def predict(project: ProjectFeatures):
         result['explanation'] = explanation
 
         return result
+    except ValueError as e:
+        raise HTTPException(status_code=422, detail=str(e))
     except FileNotFoundError as e:
         raise HTTPException(status_code=503, detail=f"Model not trained: {e}")
     except Exception as e:
@@ -155,6 +156,8 @@ async def simulate(request: SimulationRequest):
             'simulated_probabilities': simulated['probabilities'],
             'top_factors': simulated['top_factors'],
         }
+    except ValueError as e:
+        raise HTTPException(status_code=422, detail=str(e))
     except FileNotFoundError as e:
         raise HTTPException(status_code=503, detail=f"Model not trained: {e}")
     except Exception as e:
@@ -198,6 +201,8 @@ async def batch_predict(projects: list[ProjectFeatures]):
             result['project_id'] = project.project_id
             results.append(result)
         return {'predictions': results, 'count': len(results)}
+    except ValueError as e:
+        raise HTTPException(status_code=422, detail=str(e))
     except Exception as e:
         raise HTTPException(status_code=500, detail=str(e))
 

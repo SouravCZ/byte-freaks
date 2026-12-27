@@ -216,9 +216,9 @@ Retraining is **gated**: `retrain_pipeline.py` trains into `models/candidate/`, 
 
 ## Model Summary
 
-Active artifact: `models/xgb_risk_synthetic_v2.joblib` (XGBoost multi-class classifier, 29 engineered features, target classes `Low`, `Medium`, `High`, `Critical`).
+Active artifact: `models/xgb_risk_synthetic_v2.joblib` (XGBoost multi-class classifier, 28 engineered features with `state` dropped, target classes `Low`, `Medium`, `High`, `Critical`; unseen categorical values are rejected with HTTP 422).
 
-Trained on 1500 synthetic rows (1200 train / 300 stratified holdout, `random_state=42`): holdout accuracy `0.86`, weighted F1 `0.8597`, 5-fold stratified CV accuracy `0.8787 ± 0.0128`. Labels are a deterministic function of the generating formula; logistic regression outperforms XGBoost on this synthetic data (holdout accuracy `0.8800`, CV `0.8840`).
+Trained on 1500 synthetic rows (1200 train / 300 stratified holdout, `random_state=42`): holdout accuracy `0.8600`, weighted F1 `0.8598`, 5-fold stratified CV accuracy `0.8827 ± 0.0122` (previous 29-feature model with `state`: `0.8600` accuracy, `0.8597` F1, `0.8787 ± 0.0128` CV). Labels are a deterministic function of the generating formula; logistic regression outperforms XGBoost on this synthetic data (holdout accuracy `0.8800`, CV `0.8840`).
 
 Full per-class metrics, confusion matrix, SHAP top features, baselines, and limitations are in [docs/MODEL_CARD.md](docs/MODEL_CARD.md). **The model is not validated on real-world delay data**; the 66 demo projects (Delhi, Jammu and Kashmir, Meghalaya) use heuristic feature mapping and their scores are illustrative only. See [docs/DATA.md](docs/DATA.md).
 

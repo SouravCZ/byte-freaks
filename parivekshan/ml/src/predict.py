@@ -116,17 +116,18 @@ class RiskPredictor:
             elif col == 'rr_required_int':
                 features[col] = int(p.get('rr_required', 0) or p.get('rrRequired', 0))
             elif col.endswith('_enc'):
-                # Categorical encoding
+                # Categorical encoding — reject unseen values explicitly
                 src_col = col.replace('_enc', '')
-                val = str(p.get(src_col, p.get(srcColToKey(src_col), 'unknown')))
-                if src_col in self.encoders:
-                    le = self.encoders[src_col]
-                    if val in le.classes_:
-                        features[col] = le.transform([val])[0]
-                    else:
-                        features[col] = 0  # Unknown category fallback
-                else:
-                    features[col] = 0
+                val = str(p.get(src_col, p.get(srcColToKey(src_col), '')))
+                if src_col not in self.encoders:
+                    raise ValueError(f"Missing encoder for categorical feature '{src_col}'")
+                le = self.encoders[src_col]
+                if val not in le.classes_:
+                    allowed = le.classes_.tolist()
+                    raise ValueError(
+                        f"Unseen value {val!r} for '{src_col}'. Allowed values: {allowed}"
+                    )
+                features[col] = int(le.transform([val])[0])
             else:
                 # Numeric operational features
                 default_val = {

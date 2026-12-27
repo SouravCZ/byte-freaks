@@ -31,19 +31,20 @@ Measured on the same 80/20 stratified holdout (`test_size=0.2, stratify=y, rando
 | Decision tree (depth 4) | 0.7767 | 0.7721 |
 | Logistic regression | 0.8800 | 0.8796 |
 | Reconstructed generating-rule proxy | 0.8333 | 0.8332 |
-| XGBoost (active) | 0.8600 | 0.8597 |
+| XGBoost (active, 28 features, `state` dropped) | 0.8600 | 0.8598 |
+| XGBoost (previous, 29 features with `state`) | 0.8600 | 0.8597 |
 
 **Plain statement:** a linear logistic regression matches or exceeds the deployed XGBoost model on this synthetic dataset (0.8800 vs 0.8600 accuracy). The generating-rule proxy, which reconstructs the formula using `1 - compensation_disbursed_pct` as a noisy stand-in for the hidden `risk_factor`, reaches 0.8333 accuracy. This confirms the task is label recovery from a synthetic formula, not genuine delay prediction.
 
 ## Features
 
-29 engineered features (`models/feature_meta.json`):
+28 engineered features (`models/feature_meta.json`; `state_enc` dropped after confirming `state` is uniform random in `generate_dataset.py` with zero predictive signal):
 - 7 stage durations (`duration_proposed_to_scrutiny` … `duration_possession_to_closed`)
 - 7 operational (`area_acquired_hectares`, `dispute_duration_days`, `pending_approvals_count`, `avg_approval_turnaround_days`, `stakeholder_responsiveness_score`, `compensation_assessed_inr`, `compensation_disbursed_inr`)
 - 5 compensation/family (`compensation_disbursed_pct`, `affected_families`, `displaced_families`, `rr_progress_percent`, `cohort_benchmark_days`)
 - 3 derived (`total_stage_duration`, `compensation_gap_pct`, `displaced_ratio`)
 - 3 boolean-as-int (`legal_dispute_int`, `documentation_int`, `rr_required_int`)
-- 4 label-encoded categoricals (`project_type_enc`, `state_enc`, `status_enc`, `dispute_type_enc`)
+- 3 label-encoded categoricals (`project_type_enc`, `status_enc`, `dispute_type_enc`); unseen values are rejected with HTTP 422 listing allowed values.
 
 Leakage columns `delay_days`, `delay_ratio`, `actual_total_duration_days`, `delay_probability` are excluded.
 
@@ -60,9 +61,9 @@ Leakage columns `delay_days`, `delay_ratio`, `actual_total_duration_days`, `dela
 | Holdout accuracy | 0.8600 |
 | Holdout weighted precision | 0.8610 |
 | Holdout weighted recall | 0.8600 |
-| Holdout weighted F1 | 0.8597 |
+| Holdout weighted F1 | 0.8598 (was 0.8597) |
 | Majority-class baseline accuracy | 0.3733 |
-| 5-fold CV accuracy | 0.8787 ± 0.0128 |
+| 5-fold CV accuracy | 0.8827 ± 0.0122 (was 0.8787 ± 0.0128) |
 
 ### Per-class precision / recall / F1 (`models/card_metrics.json`)
 
@@ -91,7 +92,8 @@ Critical is the weakest class (F1 0.7742; 7 of 31 Critical projects predicted as
 | Majority class | 0.3733 | 0.2030 | 0.3733 | 0.2030 |
 | Logistic regression | 0.8800 | 0.8796 | 0.8840 | 0.8837 |
 | Generating-rule proxy | 0.8333 | 0.8332 | 0.8227 | 0.8231 |
-| XGBoost (active) | 0.8600 | 0.8597 | 0.8787 | — |
+| XGBoost (active, 28 features) | 0.8600 | 0.8598 | 0.8827 | — |
+| XGBoost (previous, 29 features) | 0.8600 | 0.8597 | 0.8787 | — |
 
 **If baselines match or beat XGBoost, state that plainly:** logistic regression beats XGBoost on both the holdout (0.8800 vs 0.8600) and 5-fold CV accuracy (0.8840 vs 0.8787). There is no evidence that gradient boosting adds value over a linear model on this synthetic data.
 

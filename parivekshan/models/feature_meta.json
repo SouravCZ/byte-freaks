@@ -26,7 +26,6 @@
     "documentation_int",
     "rr_required_int",
     "project_type_enc",
-    "state_enc",
     "status_enc",
     "dispute_type_enc"
   ],
@@ -44,18 +43,6 @@
       "Power Line",
       "Railway",
       "Resettlement"
-    ],
-    "state": [
-      "Andhra Pradesh",
-      "Gujarat",
-      "Karnataka",
-      "Madhya Pradesh",
-      "Maharashtra",
-      "Rajasthan",
-      "Tamil Nadu",
-      "Telangana",
-      "Uttar Pradesh",
-      "West Bengal"
     ],
     "status": [
       "active",
@@ -98,7 +85,6 @@
   },
   "categorical_modes": {
     "project_type": "Power Line",
-    "state": "Uttar Pradesh",
     "status": "completed",
     "dispute_type": "encroachment"
   }

@@ -29,7 +29,7 @@ def dataset():
 def test_feature_engineering(dataset):
     engineered, encoders = engineer_features(dataset)
     cols = get_feature_columns()
-    assert len(cols) == 29
+    assert len(cols) == 28
     assert len(set(cols)) == len(cols)
     assert not set(cols) & set(LEAKAGE_COLS)
     for derived in ['total_stage_duration', 'compensation_gap_pct', 'displaced_ratio']:
@@ -44,11 +44,11 @@ def test_model_and_encoder_loading():
     predictor = RiskPredictor()
     predictor.load()
     assert predictor._loaded
-    assert len(predictor.feature_meta['feature_cols']) == 29
+    assert len(predictor.feature_meta['feature_cols']) == 28
     assert predictor.feature_meta['target_classes'] == TARGET_CLASSES
     assert isinstance(predictor.model, object)
     assert isinstance(predictor.encoders, dict)
-    assert set(predictor.encoders) == {'project_type', 'state', 'status', 'dispute_type'}
+    assert set(predictor.encoders) == {'project_type', 'status', 'dispute_type'}
     assert os.path.exists(os.path.join(MODELS_DIR, 'shap_explainer.joblib'))
     assert joblib.load(os.path.join(MODELS_DIR, 'shap_explainer.joblib')) is not None
 
@@ -75,6 +75,10 @@ def test_predict_endpoint_schema():
 
     invalid = client.post('/predict', json={'area_acquired_hectares': 'not-a-number'})
     assert invalid.status_code == 422
+
+    unseen_cat = client.post('/predict', json={'project_type': 'UnseenCategoryXYZ'})
+    assert unseen_cat.status_code == 422
+    assert 'Allowed values' in unseen_cat.json()['detail']
 
 
 def test_metrics_file_consistency(dataset):
